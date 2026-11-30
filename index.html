@@ -374,10 +374,12 @@
   .porCat .lin.cab span{font-family:var(--mono);font-size:var(--t-rot);font-weight:500;letter-spacing:.04em;text-transform:uppercase;color:var(--tinta2)}
   .porCat .lin.grupo .nm{font-weight:700}
   /* financeiro: total de quem se divide fica discreto (as partes é que somam); linhas repetidas somem */
-  .porCat .lin.totalD .n{font-size:var(--t-rot);font-weight:400;color:var(--tinta2)}
-  .porCat .lin.totalD .n::before{content:"total ";letter-spacing:.04em;text-transform:uppercase;margin-right:4px}
+  /* total em tamanho normal, cinza e sem negrito; escrito como texto simples (sem os dígitos que rolam, que cortavam o número) */
+  .porCat .lin.totalD .n{display:flex;justify-content:flex-end;white-space:nowrap;font-weight:400;color:var(--tinta2);align-items:baseline}   /* se não couber, cresce para a esquerda */
+  .porCat .lin.totalD .n::before{content:"total";font-family:var(--mono);font-size:var(--t-rot);letter-spacing:.04em;text-transform:uppercase;margin-right:6px}
   .porCat .lin.totalD .nm{color:var(--tinta2)}
   .porCat .lin.enxuto{display:none}
+  @media (max-width:600px){ .porCat .lin.totalD .n::before{display:none} }   /* no celular o cinza já diz que é total */
   .porCat .lin.grupo{border-bottom-color:var(--fio-ctl)}
   .porCat .lin.subCat .rotCat{padding-left:calc(var(--e2) + var(--e6))}
   .porCat .lin.subSub .rotCat{padding-left:calc(var(--e2) + var(--e6) + var(--e6))}
@@ -3888,6 +3890,7 @@
       return {subs:subs, direto:direto, n:subs.length + (direto ? 1 : 0)};
     }
     function nome(l){ return l.querySelector(".nm"); }
+    function total(l){ l.classList.add("totalD"); var n = l.querySelector(".n"); n.textContent = n.textContent; n.classList.remove("num-rola"); }
     function oDireto(bloco, v){
       var c = achar(estado.categorias, bloco.dataset.id), l = document.createElement("div"); l.className = "lin subSub";
       var rot = document.createElement("span"); rot.className = "rotCat";
@@ -3910,7 +3913,7 @@
         if(pt.subs.length === 1){ nome(lc).textContent += " › " + nome(pt.subs[0]).textContent; pt.subs[0].classList.add("enxuto"); }
         return "uma";
       }
-      lc.classList.add("totalD");
+      total(lc);
       if(pt.direto) oDireto(bloco, pt.direto);
       return "varias";
     }
@@ -3923,7 +3926,7 @@
         cats[0].querySelector(".lin").classList.add("grupoUnico");
         if(r === "uma") cats[0].querySelector(".lin").title = "Grupo › categoria › subcategoria";
       } else if(cats.length > 1){
-        lg.classList.add("totalD");
+        total(lg);
         Array.prototype.forEach.call(cats, function(b){ categoria(b, ""); });
       }
     });
