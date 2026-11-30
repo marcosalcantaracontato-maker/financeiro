@@ -5,6 +5,7 @@ import { createRequire } from "module";
 import * as C from "./contas.mjs";
 import * as X from "./caixas.mjs";
 const L = createRequire(import.meta.url)("../lancar.js");
+const T = createRequire(import.meta.url)("../tetos.js");
 const idNovo = p => p + "-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 7);
 
 export const PREFIXO = "🤖 Assistente:";
@@ -17,6 +18,7 @@ const AJUDA = `O que dá para pedir:
 • Parcelado/fixo: "tênis 300 em 3x", "internet 99 todo mês dia 10"
 • Caixinhas: "guarda 200 na viagem", "tira 50 da reserva", "passa 100 da reserva pra viagem", "cria a caixinha Carro com meta de 20 mil", "caixinhas"
 • Corrigir: "muda o almoço para 38", "era Transporte", "apaga o último", ou "desfaz"
+• Tetos: "teto de Despesas Pessoais 10%", "tetos", "tira o teto de Lazer"
 • Regras: "regras", "esquece a regra do uber"
 • Perguntar: "quanto posso gastar?", "posso gastar 300?", "o que falta pagar?", "como está novembro?"
 • "status": como estou funcionando
@@ -36,6 +38,7 @@ export function atalho(texto, ctx){
   const esq = t.match(/^(?:esquece|apaga|remove|tira) a regra d[oae]s?\s+(.+)$/);
   if(esq) return { esquecerRegra: palavraDe(esq[1]) };
   if(/^(caixinhas|minhas caixinhas|como estao (as )?(minhas )?caixinhas)$/.test(t)) return { resposta: X.textoTodas(ctx.doc) };
+  if(/^(tetos|meus tetos|como estao (os )?(meus )?tetos)$/.test(t)) return { resposta: textoTetos(ctx.doc, C.mesAtual(ctx.doc, ctx.agora), ctx.agora) };
   const rp = rapido(texto, ctx);
   if(rp) return { acao: { acao: "lancar", certeza: true, itens: [rp], conteudo: texto } };
   if(/^(ajuda|help|menu|comandos)$/.test(t)) return { resposta: AJUDA };
@@ -63,6 +66,27 @@ export function rapido(texto, ctx){
   return { destino: "mes", nome: nome.charAt(0).toUpperCase() + nome.slice(1), valor, mes: C.hoje(ctx.agora).mes, cat: regra.cat, status: pago.id, venc: "", natureza: "", descricao: m[3] ? m[3].toLowerCase() : "", parcelas: 1, freq: "", cx: "" };
 }
 
+/* ---------- tetos (tetos.js; o mesmo cálculo do site) ---------- */
+const ROT = { ok: "🟢", perto: "🟡", estourou: "🔴" };
+const linhaTeto = x => `${ROT[x.faixa]} ${x.nome}: ${isFinite(x.uso) ? Math.round(x.uso * 100) + "%" : "sem base"} · ${C.brl(x.gasto)} de ${C.brl(x.teto)} (${x.pct}%)`;
+export function textoTetos(doc, m, agora){
+  if(!m) return "Ainda não existe o mês atual no site.";
+  const s = T.situacao(doc, m).sort((a, b) => b.uso - a.uso);
+  if(!s.length) return "Nenhum teto ainda. Ex.: \"teto de Despesas Pessoais 10%\". Também dá para criar no site, em Tetos.";
+  const dias = T.diasRestantes(m, agora);
+  return `Tetos de ${m.nome} (base ${C.brl(T.base(m))}${dias != null ? ", faltam " + dias + " dias" : ""}):\n` + s.map(linhaTeto).join("\n") + "\n" + C.SITE;
+}
+/* tetos em 🟡/🔴 que os itens lançados tocam (para avisar na confirmação) */
+export function alertasTetos(doc, itens){
+  const out = [];
+  for(const i of itens.filter(i => i.destino === "mes")){
+    const m = C.mesPorNome(doc, i.mes); if(!m) continue;
+    T.situacao(doc, m).filter(x => x.faixa !== "ok" && T.cai(doc, i, x.alvo)).forEach(x => { const l = "⚠️ " + linhaTeto(x); if(!out.includes(l)) out.push(l); });
+  }
+  return out;
+}
+export const tetosDoDia = (doc, agora) => { const m = C.mesAtual(doc, agora); return m ? T.situacao(doc, m).filter(x => x.faixa !== "ok").map(x => `${ROT[x.faixa]} ${x.nome} ${isFinite(x.uso) ? Math.round(x.uso * 100) + "%" : ""}`) : []; };
+
 /* lançamentos que o Claude pode apontar para mudar status/corrigir: mês atual e anterior + Gestão da Vida em aberto */
 export function linhas(doc, agora){
   const reais = doc.meses.filter(m => m.tipo !== "cenario"), atual = C.mesAtual(doc, agora);
@@ -82,8 +106,9 @@ const CAIXA = { type: "object", required: ["op", "cx", "nome", "meta", "prazo", 
   origem: { enum: ["", "novo", "geral"] },
   op: { enum: ["", "criar", "editar", "excluir", "transferir", "consultar"] }, cx: { type: "string" }, nome: { type: "string" }, meta: { type: "number" },
   prazo: { type: "string" }, inicial: { type: "number" }, mae: { type: "string" }, grupo: { type: "string" }, para: { type: "string" }, valor: { type: "number" } } };
-export const ESQUEMA = JSON.stringify({ type: "object", required: ["acao", "itens", "alvos", "caixa", "resposta", "certeza", "duvida", "conteudo"], properties: {
-  acao: { enum: ["lancar", "status", "corrigir", "caixinha", "consulta", "resposta_duvida", "conversa"] }, caixa: CAIXA,
+const TETO = { type: "object", required: ["op", "alvo", "pct"], properties: { op: { enum: ["", "definir", "remover", "alerta"] }, alvo: { type: "string" }, pct: { type: "number" } } };
+export const ESQUEMA = JSON.stringify({ type: "object", required: ["acao", "itens", "alvos", "caixa", "teto", "resposta", "certeza", "duvida", "conteudo"], properties: {
+  acao: { enum: ["lancar", "status", "corrigir", "caixinha", "teto", "consulta", "resposta_duvida", "conversa"] }, caixa: CAIXA, teto: TETO,
   itens: { type: "array", items: ITEM },
   alvos: { type: "array", items: { type: "object", required: ["n", "novoStatus", "nome", "valor", "cat", "apagar"], properties: {
     n: { type: "integer" }, novoStatus: { type: "string" }, nome: { type: "string" }, valor: { type: "number" }, cat: { type: "string" }, apagar: { type: "boolean" } } } },
@@ -95,6 +120,7 @@ Escolha UMA ação:
 - "status": mudar o status de lançamento(s) que já existem ("paguei a luz" → status já pago; "adia a academia" → adiado; "cancela o Spotify" → cancelado) → "alvos" com n e novoStatus.
 - "corrigir": mudar nome, valor, categoria ou apagar lançamento(s) existentes ("muda o almoço para 38", "apaga o último") → "alvos".
 - "caixinha": criar, editar (nome, meta, prazo, saldo inicial, grupo), excluir, transferir entre caixinhas ou consultar uma caixinha → preencha "caixa". Guardar dinheiro numa caixinha ou tirar dela NÃO é "caixinha": é "lancar" (veja abaixo).
+- "teto": definir/mudar o teto de gasto (% da entrada do mês) de um grupo, categoria ou subcategoria ("teto de Despesas Pessoais 10%"), remover ("tira o teto de Lazer") ou mudar o aviso ("avisa com 70%") → "teto": op definir|remover|alerta, "alvo" = id EXATO do grupo (lista GRUPOS) ou da categoria/subcategoria (lista CATEGORIAS), "pct" = a porcentagem (em alerta, o % do aviso). Fora de "teto": op "", alvo "", pct 0.
 - "resposta_duvida": a mensagem responde à DÚVIDA PENDENTE (se houver) → "itens" finais completos do lançamento original, já corrigidos com a resposta.
 - "consulta": pergunta sobre os dados → responda em "resposta", curto (WhatsApp), usando SÓ os números dos DADOS (não recalcule nada que já esteja lá; some só o que for pedido). Se não der para responder com os dados, diga.
 - "conversa": cumprimento, agradecimento ou algo fora de finanças → "resposta" curta e cordial; nada muda.
@@ -135,6 +161,8 @@ ${X.lista(doc)}
 
 GRUPOS (id | nome): ${doc.grupos.map(g => g.id + " | " + g.nome).join(" ; ")}
 
+TETOS (alvo | % | situação do mês atual): ${(() => { const m = C.mesAtual(doc, msg.quando); return m && T.situacao(doc, m).length ? T.situacao(doc, m).map(x => x.alvo + " | " + x.pct + "% | " + linhaTeto(x)).join(" ; ") : "(nenhum)"; })()}
+
 REGRAS APRENDIDAS (palavra → categoria id): ${(ctx.regras || []).map(r => r.palavra + " → " + r.cat).join(" ; ") || "(nenhuma)"}
 
 CATEGORIAS (id | caminho):
@@ -161,7 +189,8 @@ function confirmacao(doc, itens, agora){
     : `✅ ${i.mes}: ${i.nome} ${C.brl(i.valor)}${i.parcelas > 1 ? ` em ${i.parcelas}x (${C.brl(Math.floor(i.valor * 100 / i.parcelas) / 100)}/mês até ${parcelaFinal(i)})` : ""} · ${nomeCat(doc, i.cat)} · ${i.parcelas > 1 ? "1ª " + nomeSt(doc, i.status) + ", demais Pendente" : nomeSt(doc, i.status)}${i.venc ? " · vence " + i.venc.slice(8, 10) + "/" + i.venc.slice(5, 7) : ""}${i.freq ? " · 🔁 " + i.freq : ""}${i.cx ? " · 🐷 " + nomeCx(doc, i.cx) : ""}`)
     .map((t, k) => itens[k].destino === "entrada" && itens[k].cx ? `↩️ Resgate de ${nomeCx(doc, itens[k].cx)} em ${itens[k].mes}: ${C.brl(itens[k].valor)}` : t);
   const cxsUsadas = [...new Set(itens.filter(i => i.cx).map(i => i.cx))].map(id => doc.caixinhas.find(c => c.id === id)).filter(Boolean);
-  return `${l.join("\n")}${cxsUsadas.length ? "\n" + cxsUsadas.map(c => X.texto(doc, c)).join("\n") : ""}\n${rodape(doc, agora, itens.filter(i => i.destino !== "vida").map(i => i.mes))}\nErrado? responda "desfaz" ou diga o que corrigir.\n${C.SITE}`;
+  const av = alertasTetos(doc, itens);
+  return `${l.join("\n")}${av.length ? "\n" + av.join("\n") : ""}${cxsUsadas.length ? "\n" + cxsUsadas.map(c => X.texto(doc, c)).join("\n") : ""}\n${rodape(doc, agora, itens.filter(i => i.destino !== "vida").map(i => i.mes))}\nErrado? responda "desfaz" ou diga o que corrigir.\n${C.SITE}`;
 }
 
 /* acha no documento atual o lançamento que a linha apontava (por onde + nome + valor; a posição pode ter mudado) */
@@ -181,6 +210,22 @@ export function executar(a, doc, ctx){
     const guardar = (cx, v) => L.lancar(doc, [{ destino: "mes", mes: mes.nome, nome: "Guardar " + cx.nome, valor: v, cat: catCaixa(doc, cx.id), status: pago ? pago.id : null, cx: cx.id }], ctx.ref, C.hoje(ctx.agora).iso);
     const r = X.operar(doc, a.caixa, { mes, confirmado: !!ctx.confirmado, idNovo, guardar });
     return { ...r, resposta: r.resposta + (r.mudou ? "\n" + C.SITE : ""), situacao: "consulta", limparPergunta: !!ctx.confirmado };
+  }
+  if(a.acao === "teto"){
+    const o = a.teto || {}, nome = T.nomeAlvo(doc, o.alvo), m = C.mesAtual(doc, ctx.agora);
+    if(o.op === "alerta"){
+      if(!(o.pct > 0 && o.pct < 100)) return { mudou: false, resposta: "❓ Avisar com quantos % do teto? (entre 1 e 99)", situacao: "consulta" };
+      doc.tetos = doc.tetos || { alerta: 80, lista: [] }; doc.tetos.alerta = o.pct;
+      return { mudou: true, resposta: `🟡 agora avisa a partir de ${o.pct}% do teto.\n` + textoTetos(doc, m, ctx.agora), situacao: "consulta" };
+    }
+    if(!nome) return { mudou: false, resposta: "❓ " + (a.duvida || "De qual grupo, categoria ou subcategoria?"), situacao: "consulta" };
+    if(o.op === "remover") return T.remover(doc, o.alvo) ? { mudou: true, resposta: `Teto de ${nome} removido.\n${C.SITE}`, situacao: "consulta" } : { mudou: false, resposta: `${nome} não tinha teto.`, situacao: "consulta" };
+    if(o.op === "definir" && o.pct > 0 && o.pct <= 1000){
+      T.definir(doc, o.alvo, Math.round(o.pct * 100) / 100);
+      const x = m && T.situacao(doc, m).find(t => t.alvo === o.alvo);
+      return { mudou: true, resposta: `🎯 Teto de ${nome}: ${o.pct}% da entrada do mês${x ? "\n" + linhaTeto(x) : ""}\n${C.SITE}`, situacao: "consulta" };
+    }
+    return { mudou: false, resposta: "❓ " + (a.duvida || "Quantos % da entrada do mês?"), situacao: "consulta" };
   }
   if(a.desfazer){
     if(!ctx.desfazer) return { mudou: false, resposta: "Não achei lançamento recente para desfazer.", situacao: "consulta" };

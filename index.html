@@ -1252,6 +1252,7 @@
   </div>
 </div>
 
+<script src="tetos.js"></script>
 <script>
 (function(){
   "use strict";
@@ -6669,6 +6670,9 @@
     });
     /* v10: arquivo do formato 9 ou anterior — as categorias antigas dão lugar às da estrutura padrão */
     if(!(typeof d.versao === "number" && d.versao >= 10)) n.trocaAuto = reclassAuto(n);
+    /* financeiro: tetos de gasto (tetos.js); sem o tetos.js (cópia avulsa do app), o campo passa intacto */
+    var okAlvo = n.grupos.map(function(g){ return g.id; }).concat(n.categorias.map(function(c){ return c.id; }));
+    n.tetos = window.tetosCalc ? tetosCalc.limpar(d.tetos, function(a){ return okAlvo.indexOf(a) > -1; }) : (d.tetos ? JSON.parse(JSON.stringify(d.tetos)) : null);
     return n;
   }
   /* só troca o estado depois que a cópia inteira ficou pronta; se falhar, o estado atual fica intacto */
@@ -6683,6 +6687,7 @@
     estado.status = n.status;
     estado.caixinhas = n.caixinhas;
     estado.vida = n.vida;
+    if(n.tetos) estado.tetos = n.tetos; else delete estado.tetos;   /* financeiro: só aparece no .json quando há tetos */
     if(n.sobraPainelVisto) estado.sobraPainelVisto = true; else delete estado.sobraPainelVisto;   /* só aparece no .json quando é verdade */
     estado.meses = n.meses;
     trocaAuto = n.trocaAuto && n.trocaAuto.total ? {rel:n.trocaAuto, antes:JSON.stringify(d)} : null;
@@ -7572,5 +7577,6 @@ var SEED_DADOS = "";
 <script src="nuvem.js"></script>
 <script src="lancar.js"></script>
 <script src="whatsapp.js"></script>
+<script src="tetos-ui.js"></script>
 </body>
 </html>

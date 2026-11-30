@@ -100,3 +100,17 @@ for(const [origem, geral, sub, mae] of [["novo", 500, 100, 600], ["geral", 400, 
 console.log("fase2 geral: ok");
 import { writeFileSync } from "fs";
 writeFileSync(process.env.TEMP + "/doc-geral.json", JSON.stringify(globalThis.docGeral));
+
+// 7. tetos pelo grupo: definir, listar, aviso na confirmação, remover
+{
+  const d7 = novo(); d7.meses[0].entradas = [{nome:"Salário", valor:1000}]; d7.meses[0].entrada = 1000;
+  let r7 = V.executar({acao:"teto", teto:{op:"definir", alvo:"k", pct:10}}, d7, ctx(d7));
+  assert(r7.mudou && /🎯 Teto de Casa: 10%/.test(r7.resposta) && /🔴 Casa: 99%|🟡 Casa: 99%/.test(r7.resposta), r7.resposta);   // Internet 99 já conta
+  r7 = V.executar({acao:"lancar", certeza:true, itens:[it({nome:"Lâmpada", valor:20, cat:"k"})]}, d7, {...ctx(d7), ref:"WhatsApp · ref T1"});
+  assert(/⚠️ 🔴 Casa: 119% · R\$ 119,00 de R\$ 100,00 \(10%\)/.test(r7.resposta), r7.resposta);
+  assert(/Tetos de Novembro \(base R\$ 1\.000,00/.test(V.atalho("tetos", ctx(d7)).resposta));
+  assert.deepStrictEqual(V.tetosDoDia(d7, nov), ["🔴 Casa 119%"]);
+  r7 = V.executar({acao:"teto", teto:{op:"remover", alvo:"k", pct:0}}, d7, ctx(d7));
+  assert(r7.mudou && !d7.tetos.lista.length);
+}
+console.log("fase2 tetos: ok");

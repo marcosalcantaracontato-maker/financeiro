@@ -168,7 +168,7 @@ async function responder(msg, r, ctx, texto){
   const dia = C.hoje().iso, e = lerEstado();
   if(e.diaPendencias !== dia){
     const doc = (await lerDoc()).dados, venc = C.vencendo(doc, new Date()), n = (await contagem()).conferir;
-    const partes = [venc.length ? C.textoVencendo(venc) : "", n ? n + (n === 1 ? " item" : " itens") + " a conferir" : ""].filter(Boolean);
+    const partes = [venc.length ? C.textoVencendo(venc) : "", ...V.tetosDoDia(doc, new Date()), n ? n + (n === 1 ? " item" : " itens") + " a conferir" : ""].filter(Boolean);
     if(partes.length) corpo += "\n\n📌 Hoje: " + partes.join(" · ");
     const f = !e.pergunta && r.situacao !== "conferir" ? C.fechamento(doc, new Date()) : null;
     if(f) corpo += "\n\n" + f.texto;
