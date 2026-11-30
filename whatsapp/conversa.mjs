@@ -32,8 +32,9 @@ export function atalho(texto, ctx){
   /* resposta a uma pergunta de sim/não feita pelo robô (fechamento do mês, excluir caixinha) */
   if(ctx.pergunta){
     const num = t.match(/^(?:r\$\s*)?([\d.]+(?:,\d{1,2})?)$/);
-    const resp = /^(sim|s|pode|ok|confirmo|isso)$/.test(t) ? "sim" : /^(nao|n|nem|cancela)$/.test(t) ? "nao" : num ? Number(num[1].replace(/\./g, "").replace(",", ".")) : null;
+    const resp = /^(sim|s|pode|ok|confirmo|isso|foi|fiz|feito|foi feito|fiz sim|foi sim)$/.test(t) ? "sim" : /^(nao|n|nem|cancela|nao fiz|nao foi|nao fui)$/.test(t) ? "nao" : num ? Number(num[1].replace(/\./g, "").replace(",", ".")) : null;
     if(resp !== null && ctx.pergunta.tipo === "sobra") return { acao: { acao: "sobra", resp } };
+    if((resp === "sim" || resp === "nao") && ctx.pergunta.tipo === "desafioDia") return { acao: { acao: "desafioDia", resp } };
     if(resp !== null && ctx.pergunta.tipo === "excluirDesafio") return resp === "sim" ? { acao: { acao: "desafio", desafio: { op: "excluir", id: ctx.pergunta.id } }, confirmado: true } : { resposta: "Ok, não excluí.", limparPergunta: true };
     if(resp !== null && ctx.pergunta.tipo === "excluirCx") return resp === "sim" ? { acao: { acao: "caixinha", caixa: { op: "excluir", cx: ctx.pergunta.cx } }, confirmado: true } : { resposta: "Ok, não excluí.", limparPergunta: true };
   }
@@ -83,6 +84,11 @@ export function textoDesafios(doc, agora){
   const l = (doc.desafios || []).filter(x => !x.fim);
   if(!l.length) return "Nenhum desafio em andamento. Ex.: \"desafio 30 dias sem delivery\" ou \"desafio academia 20 dias\". Também dá para criar no site.";
   return l.map(x => linhaDesafio(doc, x, agora)).join("\n") + "\n" + C.SITE;
+}
+/* pergunta pelo próximo dia sem resposta de um desafio de marcar (vem junto da primeira resposta do dia) */
+export function perguntaDesafio(doc, agora){
+  const p = D.semResposta(doc, agoraLocal(agora))[0];
+  return p ? { pergunta: { tipo: "desafioDia", id: p.id, dia: p.dia }, texto: `🔥 Desafio "${p.nome}": e no dia ${dataBr(p.dia)}, você fez? (sim/não)` } : null;
 }
 /* desafios "sem" que os itens lançados recomeçam */
 function quebrasDesafio(doc, itens, agora){
@@ -240,6 +246,13 @@ export function executar(a, doc, ctx){
     const guardar = (cx, v) => L.lancar(doc, [{ destino: "mes", mes: mes.nome, nome: "Guardar " + cx.nome, valor: v, cat: catCaixa(doc, cx.id), status: pago ? pago.id : null, cx: cx.id }], ctx.ref, C.hoje(ctx.agora).iso);
     const r = X.operar(doc, a.caixa, { mes, confirmado: !!ctx.confirmado, idNovo, guardar });
     return { ...r, resposta: r.resposta + (r.mudou ? "\n" + C.SITE : ""), situacao: "consulta", limparPergunta: !!ctx.confirmado };
+  }
+  if(a.acao === "desafioDia"){
+    const p = ctx.pergunta || {}, x = (doc.desafios || []).find(y => y.id === p.id);
+    if(!x) return { mudou: false, resposta: "Esse desafio não existe mais.", situacao: "consulta", limparPergunta: true };
+    const mudou = D.responderDia(x, p.dia, a.resp === "sim"), prox = perguntaDesafio(doc, ctx.agora);
+    return { mudou, situacao: "consulta", resposta: (a.resp === "sim" ? `✅ ${dataBr(p.dia)} marcado.\n${linhaDesafio(doc, x, ctx.agora)}` : `Ok, ${dataBr(p.dia)} ficou sem.`) + (prox ? "\n\n" + prox.texto : ""),
+      ...(prox ? { confirmar: prox.pergunta } : { limparPergunta: true }) };
   }
   if(a.acao === "desafio"){
     const o = a.desafio || {}, l = doc.desafios || (doc.desafios = []), x = l.find(y => y.id === o.id), hoje = diaDe(ctx.agora);

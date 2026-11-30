@@ -1,7 +1,8 @@
 /* Desafios: usado pelo site e pelo robô. doc.desafios = [{id, nome, tipo, inicio, meta, alvo, palavra, dias, fim}]
    tipo "sem": "N dias sem gastar com X" — conta sozinho pelos lançamentos (det.data) que caem no grupo/categoria
      "alvo" ou têm "palavra" no nome; cada um recomeça a contagem. tipo "marcar": você marca os dias cumpridos ("dias").
-   meta: dias para concluir (0 = sem meta). inicio: AAAA-MM-DD. fim: AAAA-MM-DD quando encerrado (para de contar). */
+   meta: dias para concluir (0 = sem meta). inicio: AAAA-MM-DD. fim: AAAA-MM-DD quando encerrado (para de contar).
+   nao: dias em que você respondeu ao robô que não fez (só para ele não perguntar de novo). */
 (function(raiz){
   "use strict";
   function norm(s){ return String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim(); }
@@ -59,7 +60,11 @@
     var l = lista.filter(function(x){ return x && String(x.nome || "").trim() && (x.tipo === "sem" || x.tipo === "marcar") && dataOk(x.inicio); }).map(function(x){
       var r = {id:String(x.id || ("df-" + Math.random().toString(36).slice(2, 9))), nome:String(x.nome).trim(), tipo:x.tipo, inicio:x.inicio, meta:Math.max(0, Math.floor(Number(x.meta) || 0))};
       if(x.tipo === "sem"){ r.alvo = okAlvo(x.alvo) ? String(x.alvo) : ""; r.palavra = String(x.palavra || "").trim(); }
-      else r.dias = (Array.isArray(x.dias) ? x.dias : []).filter(dataOk).filter(function(d, i, a){ return a.indexOf(d) === i; }).sort();
+      else {
+        r.dias = (Array.isArray(x.dias) ? x.dias : []).filter(dataOk).filter(function(d, i, a){ return a.indexOf(d) === i; }).sort();
+        var nao = (Array.isArray(x.nao) ? x.nao : []).filter(dataOk).filter(function(d, i, a){ return a.indexOf(d) === i && r.dias.indexOf(d) < 0; }).sort();
+        if(nao.length) r.nao = nao.slice(-60);
+      }
       if(dataOk(x.fim)) r.fim = x.fim;
       return r;
     }).filter(function(x){ return x.tipo === "marcar" || x.alvo || x.palavra; });
@@ -70,12 +75,28 @@
   function quebrados(doc, it){ return (doc.desafios || []).filter(function(x){ return x.tipo === "sem" && !x.fim && quebra(doc, x, it); }); }
   function marcar(x, data, sim){
     x.dias = x.dias || [];
+    if(sim && x.nao){ x.nao = x.nao.filter(function(d){ return d !== data; }); if(!x.nao.length) delete x.nao; }
     var i = x.dias.indexOf(data);
     if(sim && i < 0){ x.dias.push(data); x.dias.sort(); return true; }
     if(!sim && i >= 0){ x.dias.splice(i, 1); return true; }
     return false;
   }
-  var api = {situacao:situacao, descricao:descricao, limpar:limpar, novoId:novoId, quebrados:quebrados, marcar:marcar, hojeISO:hojeISO, somar:somar, diasEntre:diasEntre};
+  /* dias sem resposta dos desafios de marcar: dos últimos 7 até ontem, nem marcados nem respondidos "não" */
+  function semResposta(doc, agora){
+    var hoje = hojeISO(agora), out = [];
+    (doc.desafios || []).filter(function(x){ return x.tipo === "marcar" && !x.fim; }).forEach(function(x){
+      for(var k = 7; k >= 1; k--){
+        var d = somar(hoje, -k);
+        if(d >= x.inicio && (x.dias || []).indexOf(d) < 0 && (x.nao || []).indexOf(d) < 0) out.push({id:x.id, nome:x.nome, dia:d});
+      }
+    });
+    return out.sort(function(a, b){ return a.dia < b.dia ? -1 : a.dia > b.dia ? 1 : 0; });
+  }
+  function responderDia(x, dia, fez){
+    if(fez) return marcar(x, dia, true);
+    x.nao = x.nao || []; if(x.nao.indexOf(dia) < 0){ x.nao.push(dia); x.nao.sort(); return true; } return false;
+  }
+  var api = {semResposta:semResposta, responderDia:responderDia, situacao:situacao, descricao:descricao, limpar:limpar, novoId:novoId, quebrados:quebrados, marcar:marcar, hojeISO:hojeISO, somar:somar, diasEntre:diasEntre};
   if(typeof module === "object" && module.exports) module.exports = api;
   else raiz.desafiosCalc = api;
 })(this);

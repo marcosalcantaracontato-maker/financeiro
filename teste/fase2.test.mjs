@@ -135,3 +135,22 @@ console.log("fase2 tetos: ok");
   assert(r8.mudou && d8.desafios.length === 1);
 }
 console.log("fase2 desafios: ok");
+
+// 9. robô pergunta pelos dias sem resposta dos desafios de marcar
+{
+  const d9 = novo(), quando = new Date("2026-12-10T12:00:00-03:00");
+  d9.desafios = [{id:"ac", nome:"Academia", tipo:"marcar", inicio:"2026-12-08", meta:0, dias:["2026-12-08"]}];
+  let q = V.perguntaDesafio(d9, quando);
+  assert.strictEqual(q.texto, '🔥 Desafio "Academia": e no dia 09/12, você fez? (sim/não)');   // 08 marcado, hoje (10) não pergunta
+  let a9 = V.atalho("foi feito", {doc:d9, agora:quando, pergunta:q.pergunta});
+  let r9 = V.executar(a9.acao, d9, {...ctx(d9, quando), pergunta:q.pergunta});
+  assert(r9.mudou && /✅ 09\/12 marcado/.test(r9.resposta) && r9.limparPergunta && d9.desafios[0].dias.includes("2026-12-09"));
+  assert.strictEqual(V.perguntaDesafio(d9, quando), null);
+  // "não" grava e não pergunta de novo; marcar pelo site depois tira do "não"
+  const amanha = new Date("2026-12-11T12:00:00-03:00"); q = V.perguntaDesafio(d9, amanha);
+  r9 = V.executar({acao:"desafioDia", resp:"nao"}, d9, {...ctx(d9, amanha), pergunta:q.pergunta});
+  assert(r9.mudou && /Ok, 10\/12 ficou sem/.test(r9.resposta) && d9.desafios[0].nao.includes("2026-12-10") && V.perguntaDesafio(d9, amanha) === null);
+  const Dc = createRequire(import.meta.url)("../desafios.js"); Dc.marcar(d9.desafios[0], "2026-12-10", true);
+  assert(!d9.desafios[0].nao && d9.desafios[0].dias.includes("2026-12-10"));
+}
+console.log("fase2 desafio-dia: ok");
