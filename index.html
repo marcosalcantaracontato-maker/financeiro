@@ -373,6 +373,11 @@
   .porCat .lin.cab{min-height:32px;border-bottom:1px solid var(--tinta)}
   .porCat .lin.cab span{font-family:var(--mono);font-size:var(--t-rot);font-weight:500;letter-spacing:.04em;text-transform:uppercase;color:var(--tinta2)}
   .porCat .lin.grupo .nm{font-weight:700}
+  /* financeiro: total de quem se divide fica discreto (as partes é que somam); linhas repetidas somem */
+  .porCat .lin.totalD .n{font-size:var(--t-rot);font-weight:400;color:var(--tinta2)}
+  .porCat .lin.totalD .n::before{content:"total ";letter-spacing:.04em;text-transform:uppercase;margin-right:4px}
+  .porCat .lin.totalD .nm{color:var(--tinta2)}
+  .porCat .lin.enxuto{display:none}
   .porCat .lin.grupo{border-bottom-color:var(--fio-ctl)}
   .porCat .lin.subCat .rotCat{padding-left:calc(var(--e2) + var(--e6))}
   .porCat .lin.subSub .rotCat{padding-left:calc(var(--e2) + var(--e6) + var(--e6))}
@@ -3870,7 +3875,63 @@
       var p0 = document.createElement("p"); p0.className = "vazio"; p0.textContent = "Nada entra no saldo neste mês.";
       alvo.appendChild(p0);
     }
+    enxugarPorCat(alvo, tDir, base, temGrupos);
     porCatAntes = porCatAgora;
+  }
+  /* financeiro: o mesmo valor não aparece repetido em grupo, categoria e subcategoria.
+     - caminho único (um grupo → uma categoria → uma sub, ou sem sub): vira uma linha só, "Grupo › Categoria › Sub";
+     - quem se divide em partes mostra "total" discreto, e as partes (subs e o lançado direto na categoria) ficam em destaque */
+  function enxugarPorCat(alvo, tDir, base, temGrupos){
+    function partes(bloco){
+      var subs = Array.prototype.filter.call(bloco.querySelectorAll(".lin.subSub"), function(l){ return !l.classList.contains("enxuto"); });
+      var direto = Math.abs(tDir[bloco.dataset.id] || 0) > 0.005 ? tDir[bloco.dataset.id] : 0;
+      return {subs:subs, direto:direto, n:subs.length + (direto ? 1 : 0)};
+    }
+    function nome(l){ return l.querySelector(".nm"); }
+    function oDireto(bloco, v){
+      var c = achar(estado.categorias, bloco.dataset.id), l = document.createElement("div"); l.className = "lin subSub";
+      var rot = document.createElement("span"); rot.className = "rotCat";
+      var i0 = document.createElement("i"); i0.style.background = c ? corCat(c) : "transparent";
+      var nm = document.createElement("span"); nm.className = "nm"; nm.textContent = "(sem subcategoria)";
+      var esp = botaoMover(""); esp.style.visibility = "hidden"; esp.setAttribute("aria-hidden", "true"); esp.tabIndex = -1;   /* só para alinhar com as irmãs */
+      rot.append(esp, i0, nm);
+      var n = document.createElement("span"); n.className = "n"; n.textContent = fmt(v);
+      var p = document.createElement("span"); p.className = "p"; p.textContent = pct(v, base);
+      l.append(rot, n, p);
+      if(temGrupos){ var g = document.createElement("span"); g.className = "g"; l.appendChild(g); }
+      l.title = "Lançado direto em " + (c ? c.nome : "") + ", sem subcategoria";
+      var subsC = bloco.querySelector(".subsC"); subsC.insertBefore(l, subsC.firstChild);
+    }
+    /* uma categoria: se tem uma parte só, a linha dela leva o caminho e as de baixo somem; senão vira total */
+    function categoria(bloco, prefixo){
+      var lc = bloco.querySelector(".lin"), pt = partes(bloco);
+      if(prefixo) nome(lc).textContent = prefixo + " › " + nome(lc).textContent;
+      if(pt.n <= 1){
+        if(pt.subs.length === 1){ nome(lc).textContent += " › " + nome(pt.subs[0]).textContent; pt.subs[0].classList.add("enxuto"); }
+        return "uma";
+      }
+      lc.classList.add("totalD");
+      if(pt.direto) oDireto(bloco, pt.direto);
+      return "varias";
+    }
+    Array.prototype.forEach.call(alvo.querySelectorAll(".blocoG"), function(bl){
+      var lg = bl.querySelector(".lin.grupo"), cats = bl.querySelectorAll(".catBloco");
+      if(cats.length === 1){
+        /* grupo com uma categoria só: a linha do grupo some e a da categoria leva o nome do grupo na frente */
+        lg.classList.add("enxuto");
+        var r = categoria(cats[0], nome(lg).textContent);
+        cats[0].querySelector(".lin").classList.add("grupoUnico");
+        if(r === "uma") cats[0].querySelector(".lin").title = "Grupo › categoria › subcategoria";
+      } else if(cats.length > 1){
+        lg.classList.add("totalD");
+        Array.prototype.forEach.call(cats, function(b){ categoria(b, ""); });
+      }
+    });
+    /* sem grupos (ou categorias sem grupo): só a regra da categoria */
+    Array.prototype.forEach.call(alvo.querySelectorAll(".catsG"), function(box){
+      if(box.closest(".blocoG")) return;
+      Array.prototype.forEach.call(box.querySelectorAll(".catBloco"), function(b){ categoria(b, ""); });
+    });
   }
   function desenharListas(base){
     desenharPorCat(base);
