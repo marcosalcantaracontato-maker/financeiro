@@ -1,0 +1,15 @@
+import { chromium } from "playwright";
+import { pathToFileURL } from "url";
+const b = await chromium.launch({executablePath: process.env.LOCALAPPDATA + "/ms-playwright/chromium-1223/chrome-win64/chrome.exe"});
+const p = await b.newPage();
+p.on("pageerror", e => console.log("ERRO", e.message));
+await p.goto(pathToFileURL(process.argv[2]).href);
+await p.waitForTimeout(800);
+const a = await p.evaluate(() => localStorage.getItem("orcamento-mensal-v1"));
+await p.reload(); await p.waitForTimeout(800);
+const c = await p.evaluate(() => localStorage.getItem("orcamento-mensal-v1"));
+const d = JSON.parse(a);
+console.log("bytes", a.length, "idempotente", a === c);
+console.log("grupos", d.grupos.length, "cats", d.categorias.length, "status", d.status.map(s=>s.nome).join(","), "meses", d.meses.length, "vida", (d.vida||[]).length);
+console.log("chaves", Object.keys(d).join(","));
+await b.close();
