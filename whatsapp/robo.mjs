@@ -49,7 +49,7 @@ const atualizar = (id, campos) => db("mensagens?id=eq." + encodeURIComponent(id)
 /* ---------- Claude ---------- */
 const ESQUEMA = JSON.stringify({ type: "object", required: ["itens", "certeza", "duvida", "conteudo"], properties: {
   itens: { type: "array", items: { type: "object", required: ["destino", "nome", "valor", "mes", "cat", "status", "venc", "natureza", "descricao"], properties: {
-    destino: { enum: ["mes", "vida"] }, nome: { type: "string" }, valor: { type: "number" }, mes: { type: "string" }, cat: { type: "string" },
+    destino: { enum: ["mes", "entrada", "vida"] }, nome: { type: "string" }, valor: { type: "number" }, mes: { type: "string" }, cat: { type: "string" },
     status: { type: "string" }, venc: { type: "string" }, natureza: { type: "string" }, descricao: { type: "string" } } } },
   certeza: { type: "boolean" }, duvida: { type: "string" }, conteudo: { type: "string" } } });
 
@@ -65,9 +65,11 @@ function contexto(doc){
 const SISTEMA = `Você lança gastos no orçamento pessoal do Marcos a partir de mensagens que ele manda num grupo do WhatsApp (texto, foto de comprovante/nota/print ou áudio transcrito).
 Regras:
 - Gasto, conta, compra, pagamento → destino "mes". "mes" é o nome do mês em português (ex.: "Novembro") em que o gasto aconteceu/vence; se a mensagem não disser, use o mês da data da mensagem.
+- Dinheiro que ENTRA (salário, recebimento, venda, "faça uma entrada") → destino "entrada", com "mes"; cat "" e status "" (entrada não tem).
 - Sonho, projeto, objetivo, obrigação ou tarefa que NÃO é um gasto feito → destino "vida", com natureza: objetivo | projeto | obrigacao | atividade | despesa. valor = custo estimado se houver, senão 0. "mes" = "".
 - "cat": o id EXATO de uma linha da lista de categorias; prefira a subcategoria mais específica (3 níveis).
 - "status": o id EXATO de um status. Já pago/feito → o de "já pago/feito". A pagar/vai pagar/em aberto → "a pagar/em aberto".
+  Gasto relatado ou comprovante sem dizer se foi pago → considere já pago; isso sozinho NÃO é motivo de dúvida.
 - "venc": data AAAA-MM-DD de vencimento se for conta a pagar com data; senão "". "descricao": detalhe útil curto (estabelecimento, forma de pagamento) ou "".
 - Uma nota fiscal ou comprovante = um lançamento com o valor total e o nome do estabelecimento/serviço. Vários gastos diferentes na mesma mensagem = vários itens.
 - Mensagem sem lançamento (conversa, "ok", teste) → itens [] e certeza true.
@@ -131,7 +133,7 @@ async function processar(msg){
     }
     const [row] = await db("orcamento?id=eq.principal&select=dados");
     const r = await classificar({ ...msg, texto }, row.dados, arquivo);
-    const itens = r.itens.map(i => ({ ...i, mes: i.destino === "mes" ? (lancamentos.nomeMes(i.mes) || i.mes) : "" }));
+    const itens = r.itens.map(i => ({ ...i, mes: i.destino !== "vida" ? (lancamentos.nomeMes(i.mes) || i.mes) : "" }));
     const probl = itens.flatMap(i => lancamentos.problemas(row.dados, i).map(p => i.nome + ": " + p));
     const proposta = { itens, conteudo: r.conteudo, duvida: [r.duvida, ...probl].filter(Boolean).join("; "), ref };
     if(!itens.length && r.certeza){ await atualizar(msg.id, { situacao: "ignorado", proposta }); log("ignorada:", msg.id, r.conteudo); return; }

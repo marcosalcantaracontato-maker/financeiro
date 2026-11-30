@@ -66,7 +66,7 @@
     return out;
   }
   function linhaItem(d, it){
-    var destino = seletor([["mes", "Mês"], ["vida", "Gestão da Vida"]], it.destino || "mes");
+    var destino = seletor([["mes", "Gasto do mês"], ["entrada", "Entrada do mês"], ["vida", "Gestão da Vida"]], it.destino || "mes");
     var mes = seletor([["", "— mês —"]].concat(L.MESES.map(function(m){ return [m, m]; })), it.mes || L.MESES[new Date().getMonth()]);
     var nome = h("input", {value:it.nome || "", placeholder:"descrição", style:CAMPO + ";flex:2 1 160px"});
     var valor = h("input", {type:"number", step:"0.01", min:"0", value:it.valor || "", placeholder:"valor", style:CAMPO + ";width:110px"});
@@ -74,11 +74,11 @@
     var st = seletor([["", "— status —"]].concat(d.status.map(function(s){ return [s.id, s.nome]; })), it.status);
     var tirar = h("button", {type:"button", textContent:"×", title:"Tirar este item", style:"font:inherit;border:0;background:none;color:var(--drena);font-size:20px;cursor:pointer"});
     var linha = h("div", {style:"display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:6px 0;border-top:1px dashed var(--fio)"}, [destino, mes, nome, valor, cat, st, tirar]);
-    function ver(){ mes.style.display = destino.value === "mes" ? "" : "none"; }
+    function ver(){ var v = destino.value; mes.style.display = v === "vida" ? "none" : ""; cat.style.display = st.style.display = v === "entrada" ? "none" : ""; }
     destino.addEventListener("change", ver); ver();
     tirar.addEventListener("click", function(){ linha.remove(); });
     linha.ler = function(){
-      return {destino:destino.value, mes:destino.value === "mes" ? mes.value : "", nome:nome.value.trim(), valor:Number(valor.value) || 0,
+      return {destino:destino.value, mes:destino.value !== "vida" ? mes.value : "", nome:nome.value.trim(), valor:Number(valor.value) || 0,
         cat:cat.value, status:st.value, venc:it.venc || "", natureza:it.natureza || "", descricao:it.descricao || ""};
     };
     return linha;

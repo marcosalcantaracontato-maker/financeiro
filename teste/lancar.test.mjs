@@ -11,15 +11,18 @@ const r = await p.evaluate(() => {
     {destino:"mes", mes:"novembro", nome:"Mercado", valor:42.9, cat:sub.id, status:st.id, descricao:"nota fiscal"},
     {destino:"mes", mes:"Dezembro", nome:"Luz", valor:120, cat:sub.id, status:pend.id, venc:"2026-12-10"},
     {destino:"vida", nome:"Viagem ao Japão", cat:sub.id, status:pend.id, natureza:"objetivo", valor:15000},
+    {destino:"entrada", mes:"Novembro", nome:"Salário", valor:2283.76, cat:"", status:""},
   ];
   const probl = its.map(i => lancamentos.problemas(d, i)), ruim = lancamentos.problemas(d, {destino:"mes", mes:"Nov", nome:"", valor:0, cat:"x", status:"y"});
   lancamentos.lancar(d, its, "WhatsApp 29/11 · ref ABC123");
   const valido = orcamentoApp.valido(d), ok = orcamentoApp.aplicar(d), depois = orcamentoApp.dados();
   return {probl, ruim, valido, ok, meses: depois.meses.map(m => m.nome + ":" + m.itens.filter(i => i.nome).map(i => i.nome + "=" + i.valor + (i.det && i.det.venc ? "@" + i.det.venc : "")).join(",")),
     vida: depois.vida.map(v => v.nome + "/" + (v.det && v.det.natureza) + "/" + v.valor), obs: depois.meses[0].itens[0].det && depois.meses[0].itens[0].det.obs,
+    entradas: depois.meses[0].entradas, entrada: depois.meses[0].entrada,
     ja: lancamentos.jaLancado(depois, "WhatsApp 29/11 · ref ABC123"), nao: lancamentos.jaLancado(depois, "ref OUTRO")};
 });
-assert.deepStrictEqual(r.probl, [[], [], []]);
+assert.deepStrictEqual(r.probl, [[], [], [], []]);
+assert.deepStrictEqual(r.entradas, [{nome:"Salário", valor:2283.76}]); assert.strictEqual(r.entrada, 2283.76);
 assert.deepStrictEqual(r.ruim.sort(), ["categoria inexistente", "mês inválido", "sem nome", "sem valor", "status inexistente"].sort());
 assert(r.valido && r.ok);
 assert.deepStrictEqual(r.meses, ["Novembro:Mercado=42.9", "Dezembro:Luz=120@2026-12-10"]);   // "Novo mês" vazio virou Novembro; Dezembro criado

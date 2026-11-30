@@ -33,10 +33,11 @@
   function problemas(doc, it){
     var p = [];
     if(!it.nome || !String(it.nome).trim()) p.push("sem nome");
-    if(it.destino === "mes"){
+    if(it.destino === "mes" || it.destino === "entrada"){
       if(!nomeMes(it.mes)) p.push("mês inválido");
       if(!(Number(it.valor) > 0)) p.push("sem valor");
     } else if(it.destino !== "vida") p.push("destino inválido");
+    if(it.destino === "entrada") return p;   /* entrada do mês não tem categoria nem status */
     if(it.cat && !doc.categorias.some(function(c){ return c.id === it.cat; })) p.push("categoria inexistente");
     if(!it.cat) p.push("sem categoria");
     if(!doc.status.some(function(s){ return s.id === it.status; })) p.push("status inexistente");
@@ -56,8 +57,16 @@
         (doc.vida = doc.vida || []).push(v);
         return;
       }
-      det.natureza = "despesa";
       var m = mesPara(doc, nomeMes(it.mes));
+      if(it.destino === "entrada"){
+        var e = {nome:String(it.nome).trim(), valor:Math.round(Number(it.valor) * 100) / 100};
+        /* a linha "Entrada" zerada do mês novo é trocada pela de verdade */
+        var i0 = m.entradas.findIndex(function(x){ return !Number(x.valor) && !x.cx && !x.auto; });
+        if(i0 >= 0) m.entradas[i0] = e; else m.entradas.push(e);
+        m.entrada = m.entradas.reduce(function(s, x){ return s + (Number(x.valor) || 0); }, 0);
+        return;
+      }
+      det.natureza = "despesa";
       var novo = {nome:String(it.nome).trim(), valor:Math.round(Number(it.valor) * 100) / 100, cat:it.cat || null, status:it.status || null, det:det};
       var k = m.itens.length;
       while(k > 0 && vazio(m.itens[k - 1])) k--;   /* entra antes das linhas em branco do fim */
