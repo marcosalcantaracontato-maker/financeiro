@@ -114,3 +114,24 @@ writeFileSync(process.env.TEMP + "/doc-geral.json", JSON.stringify(globalThis.do
   assert(r7.mudou && !d7.tetos.lista.length);
 }
 console.log("fase2 tetos: ok");
+
+// 8. desafios pelo grupo: criar (sem / marcar), marcar dia, gasto recomeça, excluir com confirmação
+{
+  const d8 = novo(), c8 = (o = {}) => ({...ctx(d8, new Date("2026-12-10T12:00:00-03:00")), ...o});
+  const df = o => ({op:"", id:"", nome:"", tipo:"", alvo:"", palavra:"", meta:0, inicio:"", data:"", ...o});
+  let r8 = V.executar({acao:"desafio", desafio:df({op:"criar", nome:"sem delivery", tipo:"sem", alvo:"t", meta:30, inicio:"2026-12-01"})}, d8, c8());
+  assert(r8.mudou && /🏁 Desafio criado: Sem delivery \(sem gastar com Transporte, meta 30 dias\)/.test(r8.resposta) && /9 dias/.test(r8.resposta), r8.resposta);
+  r8 = V.executar({acao:"desafio", desafio:df({op:"criar", nome:"Academia", tipo:"marcar", meta:20})}, d8, c8());
+  const acad = d8.desafios.find(x => x.nome === "Academia");
+  r8 = V.executar({acao:"desafio", desafio:df({op:"marcar", id:acad.id})}, d8, c8());
+  assert(r8.mudou && /✅ Marcado 10\/12/.test(r8.resposta) && /Academia: 1 dia/.test(r8.resposta), r8.resposta);
+  assert(/Sem delivery: 9 dias/.test(V.atalho("desafios", c8()).resposta));
+  r8 = V.executar({acao:"lancar", certeza:true, itens:[it({nome:"Uber", valor:18, cat:"t", mes:"Novembro"})]}, d8, {...c8(), ref:"WhatsApp · ref U"});
+  assert(/💥 Desafio "Sem delivery" recomeçou do zero/.test(r8.resposta), r8.resposta);
+  r8 = V.executar({acao:"desafio", desafio:df({op:"excluir", id:acad.id})}, d8, c8());
+  assert(!r8.mudou && r8.confirmar.tipo === "excluirDesafio");
+  const at8 = V.atalho("sim", {doc:d8, agora:new Date(), pergunta:r8.confirmar});
+  r8 = V.executar(at8.acao, d8, c8({confirmado:at8.confirmado}));
+  assert(r8.mudou && d8.desafios.length === 1);
+}
+console.log("fase2 desafios: ok");
