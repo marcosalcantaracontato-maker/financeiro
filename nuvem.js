@@ -158,6 +158,7 @@
         auth("password", {email:f.u.value.trim().toLowerCase() + "@" + DOMINIO, password:f.s.value}).then(function(r){
           guardarSessao(r); f.s.value = ""; t.style.display = "none"; document.documentElement.style.overflow = "";
           sincronizar();
+          if(window.nuvem.aoEntrar) window.nuvem.aoEntrar();
         }, function(e){
           aviso.textContent = e instanceof TypeError ? "Sem internet. Conecte-se para entrar." : "Usuário ou senha incorretos.";
         }).then(function(){ b.disabled = false; b.textContent = "Entrar"; });
@@ -168,6 +169,8 @@
     t.querySelector("input").focus();
   }
 
+  /* para whatsapp.js (lista "A conferir" e situação do robô) */
+  window.nuvem = {api:api, logado:function(){ return !!sessao; }, aoEntrar:null, agendar:agendar};
   if(sessao) sincronizar(); else telaLogin();
   if("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js");
 })();

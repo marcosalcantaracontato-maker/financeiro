@@ -1,0 +1,73 @@
+/* Coloca lançamentos (vindos do WhatsApp ou aceitos em "A conferir") nos dados do orçamento, no mesmo formato
+   que o app usa. Usado pelo robô (Node) e pelo site. Cada lançamento leva em det.obs a referência da mensagem
+   ("ref <id>"), que é como o robô sabe, depois de uma queda, se a mensagem já entrou. */
+(function(raiz){
+  "use strict";
+  var MESES = ["Janeiro","Fevereiro","Março","Abril","Maio","Junho","Julho","Agosto","Setembro","Outubro","Novembro","Dezembro"];
+  var NATUREZAS = ["despesa","objetivo","obrigacao","projeto","atividade"];
+  function norm(s){ return String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").trim().toLowerCase(); }
+  function dataOk(s){ return /^\d{4}-\d{2}-\d{2}$/.test(s || ""); }
+  function vazio(it){ return !it.nome && !Number(it.valor) && !it.cat && !it.status; }
+  function idNovo(p){ return p + "-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 7); }
+
+  /* nome canônico do mês ("novembro" → "Novembro"); "" se não for nome de mês */
+  function nomeMes(s){ var n = norm(s); for(var i = 0; i < 12; i++) if(norm(MESES[i]) === n) return MESES[i]; return ""; }
+
+  /* acha o mês real com esse nome (o último, se houver mais de um); se não houver, aproveita o "Novo mês"
+     vazio ou cria um novo depois do último mês real, como o botão "novo mês" do app */
+  function mesPara(doc, nome){
+    var reais = doc.meses.filter(function(m){ return m.tipo !== "cenario"; });
+    var achados = reais.filter(function(m){ return norm(m.nome) === norm(nome); });
+    if(achados.length) return achados[achados.length - 1];
+    var livre = reais.filter(function(m){ return norm(m.nome) === "novo mes" && m.itens.every(vazio); })[0];
+    if(livre){ livre.nome = nome; return livre; }
+    var ultimo = reais[reais.length - 1];
+    var novo = {id:idNovo("mes"), nome:nome, tipo:"real", entrada:0, entradas:[{nome:"Entrada", valor:0}],
+      baseSaidas: ultimo ? !!ultimo.baseSaidas : false, sobraAnterior: ultimo ? "pendente" : "nao", transferencias:[],
+      itens:[{nome:"", valor:0, cat:null, status:null}]};
+    doc.meses.splice(ultimo ? doc.meses.indexOf(ultimo) + 1 : 0, 0, novo);
+    return novo;
+  }
+
+  /* confere um lançamento contra os dados: devolve a lista de problemas (vazia = ok) */
+  function problemas(doc, it){
+    var p = [];
+    if(!it.nome || !String(it.nome).trim()) p.push("sem nome");
+    if(it.destino === "mes"){
+      if(!nomeMes(it.mes)) p.push("mês inválido");
+      if(!(Number(it.valor) > 0)) p.push("sem valor");
+    } else if(it.destino !== "vida") p.push("destino inválido");
+    if(it.cat && !doc.categorias.some(function(c){ return c.id === it.cat; })) p.push("categoria inexistente");
+    if(!it.cat) p.push("sem categoria");
+    if(!doc.status.some(function(s){ return s.id === it.status; })) p.push("status inexistente");
+    return p;
+  }
+
+  function lancar(doc, itens, ref){
+    itens.forEach(function(it){
+      var det = {obs: ref};
+      if(it.descricao && String(it.descricao).trim()) det.descricao = String(it.descricao).trim();
+      if(dataOk(it.venc)) det.venc = it.venc;
+      if(it.destino === "vida"){
+        if(NATUREZAS.indexOf(it.natureza) >= 0) det.natureza = it.natureza;
+        var v = {id:idNovo("vd"), nome:String(it.nome).trim(), cat:it.cat || null, status:it.status || null, det:det,
+          criado:new Date().toISOString().slice(0, 10)};
+        if(Number(it.valor) > 0) v.valor = Number(it.valor);
+        (doc.vida = doc.vida || []).push(v);
+        return;
+      }
+      det.natureza = "despesa";
+      var m = mesPara(doc, nomeMes(it.mes));
+      var novo = {nome:String(it.nome).trim(), valor:Math.round(Number(it.valor) * 100) / 100, cat:it.cat || null, status:it.status || null, det:det};
+      var k = m.itens.length;
+      while(k > 0 && vazio(m.itens[k - 1])) k--;   /* entra antes das linhas em branco do fim */
+      m.itens.splice(k, 0, novo);
+    });
+    return doc;
+  }
+  function jaLancado(doc, ref){ return JSON.stringify(doc).indexOf(JSON.stringify(ref).slice(1, -1)) >= 0; }
+
+  var api = {lancar:lancar, problemas:problemas, jaLancado:jaLancado, nomeMes:nomeMes, MESES:MESES, NATUREZAS:NATUREZAS};
+  if(typeof module === "object" && module.exports) module.exports = api;
+  else raiz.lancamentos = api;
+})(this);

@@ -3,3 +3,8 @@ node_modules/
 *.local.*
 whatsapp/sessao/
 supabase/.temp/
+whatsapp/midia/
+whatsapp/robo.log
+whatsapp/estado.json
+whatsapp/qr.*
+whatsapp/robo-saida.log
