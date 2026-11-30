@@ -76,8 +76,8 @@ export function linhas(doc, agora){
 const ITEM = { type: "object", required: ["destino", "nome", "valor", "mes", "cat", "status", "venc", "natureza", "descricao"], properties: {
   destino: { enum: ["mes", "entrada", "vida"] }, nome: { type: "string" }, valor: { type: "number" }, mes: { type: "string" }, cat: { type: "string" },
   status: { type: "string" }, venc: { type: "string" }, natureza: { type: "string" }, descricao: { type: "string" },
-  parcelas: { type: "integer" }, freq: { type: "string" }, cx: { type: "string" } } };
-ITEM.required.push("parcelas", "freq", "cx");
+  parcelas: { type: "integer" }, freq: { type: "string" }, cx: { type: "string" }, data: { type: "string" } } };
+ITEM.required.push("parcelas", "freq", "cx", "data");
 const CAIXA = { type: "object", required: ["op", "cx", "nome", "meta", "prazo", "inicial", "mae", "grupo", "para", "valor", "origem"], properties: {
   origem: { enum: ["", "novo", "geral"] },
   op: { enum: ["", "criar", "editar", "excluir", "transferir", "consultar"] }, cx: { type: "string" }, nome: { type: "string" }, meta: { type: "number" },
@@ -101,6 +101,7 @@ Escolha UMA ação:
 Regras dos itens:
 - destino "mes" (gasto): "mes" = nome do mês em português em que aconteceu/vence (sem dizer: o mês da mensagem). destino "entrada" (dinheiro que entra): com "mes", cat "" e status "". destino "vida": sonho, projeto, objetivo, obrigação ou tarefa que não é gasto feito, com natureza objetivo|projeto|obrigacao|atividade|despesa e "mes" "".
 - "cat": id EXATO da lista de categorias, a subcategoria mais específica. "status": id EXATO da lista de status. Gasto relatado ou comprovante sem dizer se foi pago → já pago (isso sozinho não é dúvida).
+- "data": AAAA-MM-DD do dia em que o gasto/entrada aconteceu ("ontem", "sexta", data do comprovante); sem indicação, "" (vale a data da mensagem).
 - "venc": AAAA-MM-DD se for conta com vencimento, senão "". "descricao": detalhe curto útil ou "".
 - Nota/comprovante = um item com o total. Vários gastos diferentes = vários itens.
 - "parcelas": 1, ou o número de vezes em compra parcelada ("300 em 3x" → valor 300 TOTAL e parcelas 3). "freq": "" ou a recorrência de conta fixa ("todo mês" → mensal; também semanal, quinzenal, bimestral, trimestral, semestral, anual).
@@ -177,7 +178,7 @@ export function executar(a, doc, ctx){
   if(a.acao === "caixinha"){
     if(!a.caixa || !a.caixa.op) return { mudou: false, resposta: "❓ " + (a.duvida || "O que fazer com a caixinha?"), situacao: "consulta" };
     const mes = C.mesAtual(doc, ctx.agora), pago = doc.status.find(s => s.modo === "pago");
-    const guardar = (cx, v) => L.lancar(doc, [{ destino: "mes", mes: mes.nome, nome: "Guardar " + cx.nome, valor: v, cat: catCaixa(doc, cx.id), status: pago ? pago.id : null, cx: cx.id }], ctx.ref);
+    const guardar = (cx, v) => L.lancar(doc, [{ destino: "mes", mes: mes.nome, nome: "Guardar " + cx.nome, valor: v, cat: catCaixa(doc, cx.id), status: pago ? pago.id : null, cx: cx.id }], ctx.ref, C.hoje(ctx.agora).iso);
     const r = X.operar(doc, a.caixa, { mes, confirmado: !!ctx.confirmado, idNovo, guardar });
     return { ...r, resposta: r.resposta + (r.mudou ? "\n" + C.SITE : ""), situacao: "consulta", limparPergunta: !!ctx.confirmado };
   }
@@ -202,7 +203,8 @@ export function executar(a, doc, ctx){
       return { mudou: false, resposta: "❓ " + pergunta, situacao: "conferir", pergunta, itens, problemas: probl };
     }
     if(L.jaLancado(doc, ref)) return { mudou: false, resposta: "Isso já está lançado. ✅", situacao: "lancado", ref };
-    const aplicado = L.lancar(doc, itens, ref);
+    const dia = C.hoje(a.acao === "resposta_duvida" && ctx.aguardando && ctx.aguardando.quando ? new Date(ctx.aguardando.quando) : ctx.agora).iso;
+    const aplicado = L.lancar(doc, itens, ref, dia);
     return { mudou: true, resposta: confirmacao(doc, itens, ctx.agora), situacao: "lancado", aplicado, itens, ref };
   }
   if(a.acao === "status" || a.acao === "corrigir"){

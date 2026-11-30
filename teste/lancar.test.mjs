@@ -17,7 +17,7 @@ const r = await p.evaluate(() => {
   lancamentos.lancar(d, its, "WhatsApp 29/11 · ref ABC123");
   const valido = orcamentoApp.valido(d), ok = orcamentoApp.aplicar(d), depois = orcamentoApp.dados();
   return {probl, ruim, valido, ok, meses: depois.meses.map(m => m.nome + ":" + m.itens.filter(i => i.nome).map(i => i.nome + "=" + i.valor + (i.det && i.det.venc ? "@" + i.det.venc : "")).join(",")),
-    vida: depois.vida.map(v => v.nome + "/" + (v.det && v.det.natureza) + "/" + v.valor), obs: depois.meses[0].itens[0].det && depois.meses[0].itens[0].det.obs,
+    vida: depois.vida.map(v => v.nome + "/" + (v.det && v.det.natureza) + "/" + v.valor), ref: depois.meses[0].itens[0].det && depois.meses[0].itens[0].det.ref, data: depois.meses[0].itens[0].det.data,
     entradas: depois.meses[0].entradas, entrada: depois.meses[0].entrada,
     ja: lancamentos.jaLancado(depois, "WhatsApp 29/11 · ref ABC123"), nao: lancamentos.jaLancado(depois, "ref OUTRO")};
 });
@@ -27,7 +27,7 @@ assert.deepStrictEqual(r.ruim.sort(), ["categoria inexistente", "mês inválido"
 assert(r.valido && r.ok);
 assert.deepStrictEqual(r.meses, ["Novembro:Mercado=42.9", "Dezembro:Luz=120@2026-12-10"]);   // "Novo mês" vazio virou Novembro; Dezembro criado
 assert.deepStrictEqual(r.vida, ["Viagem ao Japão/objetivo/15000"]);
-assert.strictEqual(r.obs, "WhatsApp 29/11 · ref ABC123"); assert(r.ja && !r.nao);
+assert.strictEqual(r.ref, "WhatsApp 29/11 · ref ABC123"); assert(r.ja && !r.nao);
 assert.deepStrictEqual(erros, []);
 console.log("lancar: ok");
 await b.close();

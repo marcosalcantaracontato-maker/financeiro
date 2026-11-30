@@ -80,7 +80,7 @@
     linha.ler = function(){
       return {destino:destino.value, mes:destino.value !== "vida" ? mes.value : "", nome:nome.value.trim(), valor:Number(valor.value) || 0,
         cat:cat.value, status:st.value, venc:it.venc || "", natureza:it.natureza || "", descricao:it.descricao || "",
-        parcelas:it.parcelas || 1, freq:it.freq || "", cx:it.cx || ""};
+        parcelas:it.parcelas || 1, freq:it.freq || "", cx:it.cx || "", data:it.data || ""};
     };
     return linha;
   }
@@ -112,7 +112,7 @@
       if(!lista.length) probl.push("nenhum item: use Descartar");
       if(probl.length){ aviso.textContent = "Corrija antes: " + probl.join("; "); return; }
       var ref = p.ref || ("WhatsApp · ref " + m.id);
-      if(!L.jaLancado(doc, ref)){ L.lancar(doc, lista, ref); app.aplicar(doc); }
+      if(!L.jaLancado(doc, ref)){ L.lancar(doc, lista, ref, String(m.recebida || "").slice(0, 10)); app.aplicar(doc); }
       aceitar.disabled = true;
       aprender(lista, p.itens || []);
       fechar(m, "aceito", {itens:lista, conteudo:p.conteudo, duvida:p.duvida, ref:ref}).then(function(){ c.remove(); });

@@ -5360,12 +5360,14 @@
     if(chaveValida(FREQS, x.freq)) r.freq = x.freq;   /* v9: recorrência */
     if(typeof x.descricao === "string" && x.descricao.trim()) r.descricao = x.descricao;
     if(typeof x.obs === "string" && x.obs.trim()) r.obs = x.obs;
+    if(dataValida(x.data)) r.data = x.data;   /* financeiro: data do lançamento */
+    if(typeof x.ref === "string" && x.ref) r.ref = x.ref;   /* financeiro: mensagem do WhatsApp que lançou (não aparece) */
     return Object.keys(r).length ? r : null;
   }
   /* o que acompanha uma cópia para outro mês: tudo, menos o vencimento (a data é deste mês) */
   function detParaCopia(it){
     var d = detLimpo(it.det); if(!d) return null;
-    delete d.venc;
+    delete d.venc; delete d.data; delete d.ref;
     return Object.keys(d).length ? d : null;
   }
   function hojeISO(){ var d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
@@ -5384,10 +5386,10 @@
     if(n <= 3) return {n:n, cls:"vence", txt:"vence " + (n === 1 ? "amanhã" : "em " + n + " dias")};
     return {n:n, cls:"", txt:"vence " + dataCurta(d.venc)};
   }
-  function qtdDetalhes(item){ return item.det ? Object.keys(item.det).length : 0; }
+  function qtdDetalhes(item){ return item.det ? Object.keys(item.det).filter(function(k){ return k !== "data" && k !== "ref"; }).length : 0; }
   /* a linha discreta debaixo do nome: só aparece com algum detalhe */
   function marcaDetalhes(item){
-    var d = item.det; if(!d) return null;
+    var d = item.det; if(!d || !qtdDetalhes(item)) return null;
     var b = document.createElement("button"); b.type = "button"; b.className = "metaIt";
     var partes = [];
     function parte(txt, cls){ var s = document.createElement("span"); s.textContent = txt; if(cls) s.className = cls; partes.push(s); }
@@ -5416,11 +5418,13 @@
       {chave:"prioridade", tipo:"select", rotulo:"Prioridade", meia:true, valor:d.prioridade || "", opcoes:[["","—"]].concat(PRIORIDADES)},
       {chave:"prazo", tipo:"select", rotulo:"Prazo", meia:true, valor:d.prazo || "", opcoes:[["","—"]].concat(PRAZOS)},
       {chave:"venc", tipo:"data", rotulo:"Vencimento", meia:true, valor:d.venc || ""},
+      {chave:"data", tipo:"data", rotulo:"Data do lançamento", meia:true, valor:d.data || ""},
       {chave:"freq", tipo:"select", rotulo:"Recorrência", valor:d.freq || "", opcoes:[["","—"]].concat(FREQS), ajuda:"Repete no “Novo mês copiando este”, com o vencimento já no mês seguinte. Nada é criado sozinho."},
       {chave:"descricao", tipo:"longo", rotulo:"Descrição", valor:d.descricao || "", dica:"Para que serve, o que inclui…"},
       {chave:"obs", tipo:"longo", rotulo:"Observações", valor:d.obs || "", dica:"Anotações livres"}
     ], "Salvar", function(r){
       if(antes && antes.inicio) r.inicio = antes.inicio;   /* campo que este formulário não mostra: fica como está */
+      if(antes && antes.ref) r.ref = antes.ref;
       var novo = detLimpo(r);
       if(JSON.stringify(novo) === JSON.stringify(antes)) return;
       if(novo) item.det = novo; else delete item.det;
@@ -6685,6 +6689,7 @@
     separarPorTipo();
     var achou = estado.meses.some(function(m){ return m.id === d.ativo; });
     estado.ativo = achou ? d.ativo : estado.meses[0].id;
+    marcarConhecidos();
     return true;
   }
 
@@ -6769,6 +6774,7 @@
     }
     separarPorTipo();
     if(primeiro) estado.ativo = primeiro;
+    marcarConhecidos();
     return d.meses.length;
   }
 
@@ -6810,11 +6816,24 @@ var SEED_DADOS = "";
     if(agendado) clearTimeout(agendado);
     agendado = setTimeout(gravarAgora, 250);
   }
+  /* financeiro: itens que já existiam (carregados, sincronizados ou importados) ficam como estão; os criados aqui
+     ganham "Data do lançamento" = hoje quando recebem nome ou valor */
+  var conhecidos = typeof WeakSet === "function" ? new WeakSet() : null;
+  function marcarConhecidos(){ if(conhecidos) estado.meses.forEach(function(m){ m.itens.forEach(function(it){ if(it.nome || it.valor) conhecidos.add(it); });   /* linha em branco ainda não é lançamento */ }); }
+  function carimbarDatas(){
+    if(!conhecidos) return;
+    estado.meses.forEach(function(m){ m.itens.forEach(function(it){
+      if(conhecidos.has(it) || !(it.nome || it.valor)) return;
+      conhecidos.add(it);
+      if(!(it.det && it.det.data)){ it.det = it.det || {}; it.det.data = hojeISO(); }
+    }); });
+  }
   function gravarAgora(){
     if(agendado){ clearTimeout(agendado); agendado = null; }
     if(modoLeitura) return;
     if(bloqueioGravacao){ indicadorSalvo("pendente"); return; }
     try{
+      carimbarDatas();
       limparRefsVida();
       var txt = JSON.stringify(estado);
       localStorage.setItem(CHAVE, txt);

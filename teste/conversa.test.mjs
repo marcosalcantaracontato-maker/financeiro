@@ -43,7 +43,7 @@ r = V.executar({acao:"lancar", certeza:false, duvida:"O Pix de R$ 134,72 foi o q
 assert(!r.mudou && r.situacao === "conferir" && r.resposta === "❓ O Pix de R$ 134,72 foi o quê?");
 c.aguardando = {ref:"WhatsApp 28/11 · ref ORIG"};
 r = V.executar({acao:"resposta_duvida", certeza:true, itens:[{...it, nome:"Presente Bruna", valor:134.72}]}, d, c);
-assert(r.mudou && r.ref === "WhatsApp 28/11 · ref ORIG" && d.meses[0].itens.some(i => i.det && i.det.obs === "WhatsApp 28/11 · ref ORIG"));
+assert(r.mudou && r.ref === "WhatsApp 28/11 · ref ORIG" && d.meses[0].itens.some(i => i.det && i.det.ref === "WhatsApp 28/11 · ref ORIG"));
 // desfazer
 r = V.executar({desfazer:true}, d, {...c, desfazer:{ref:"WhatsApp 28/11 · ref ORIG", entradas:[]}});
 assert(r.mudou && /1 lançamento saiu/.test(r.resposta) && !d.meses[0].itens.some(i => i.nome === "Presente Bruna"));

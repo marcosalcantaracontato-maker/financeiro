@@ -1,6 +1,8 @@
 /* Coloca lançamentos (vindos do WhatsApp ou aceitos em "A conferir") nos dados do orçamento, no mesmo formato
-   que o app usa. Usado pelo robô (Node) e pelo site. Cada lançamento leva em det.obs a referência da mensagem
-   ("ref <id>"), que é como o robô sabe, depois de uma queda, se a mensagem já entrou. */
+   que o app usa. Usado pelo robô (Node) e pelo site. Cada lançamento leva em det.ref (campo que o app guarda e não
+   mostra) a referência da mensagem, que é como o robô sabe, depois de uma queda, se ela já entrou, e o que "desfaz"
+   tira; e em det.data a data do lançamento (it.data, senão a data padrão recebida). Lançamentos antigos têm a
+   referência em det.obs: continuam valendo para o desfazer. */
 (function(raiz){
   "use strict";
   var MESES = ["Janeiro","Fevereiro","Março","Abril","Maio","Junho","Julho","Agosto","Setembro","Outubro","Novembro","Dezembro"];
@@ -42,7 +44,7 @@
     var ultimo = reais[reais.length - 1];
     var fixas = ultimo ? ultimo.itens.filter(recorrente).map(function(it){
       var r = {nome:it.nome, valor:it.valor, cat:it.cat, status:statusConta(doc)}, d = {};
-      for(var k in it.det) if(k !== "venc" && k !== "obs") d[k] = it.det[k];
+      for(var k in it.det) if(k !== "venc" && k !== "obs" && k !== "ref" && k !== "data") d[k] = it.det[k];
       if(it.det.venc) d.venc = vencNoMesSeguinte(it.det.venc, it.det.freq);
       if(it.cx) r.cx = it.cx;
       r.det = d; return r;
@@ -77,10 +79,11 @@
   }
 
   /* devolve as entradas lançadas ([{mes, nome, valor}]), para o desfazer */
-  function lancar(doc, itens, ref){
+  function lancar(doc, itens, ref, dataPadrao){
     var aplicado = [];
     itens.forEach(function(it){
-      var det = {obs: ref};
+      var det = {ref: ref};
+      if(dataOk(it.data) || dataOk(dataPadrao)) det.data = dataOk(it.data) ? it.data : dataPadrao;
       if(it.descricao && String(it.descricao).trim()) det.descricao = String(it.descricao).trim();
       if(dataOk(it.venc)) det.venc = it.venc;
       if(it.destino === "vida"){
@@ -111,7 +114,7 @@
       for(var p = 0; p < n; p++){
         var novo = {nome: n > 1 ? nome + " (" + (p + 1) + "/" + n + ")" : nome, valor:(p === 0 ? total - parte * (n - 1) : parte) / 100,
           cat:it.cat || null, status: p === 0 ? (it.status || null) : statusConta(doc), det:JSON.parse(JSON.stringify(det))};
-        if(p > 0) delete novo.det.venc;
+        if(p > 0){ delete novo.det.venc; delete novo.det.data; }
         if(cx) novo.cx = cx;
         var k = m.itens.length;
         while(k > 0 && vazio(m.itens[k - 1])) k--;   /* entra antes das linhas em branco do fim */
@@ -125,7 +128,7 @@
      lista [{mes:id, nome, valor}] registrada quando foram lançadas. Devolve quantos saíram. */
   function desfazer(doc, ref, entradas){
     var n = 0;
-    function tem(x){ return x && x.det && x.det.obs === ref; }
+    function tem(x){ return x && x.det && (x.det.ref === ref || x.det.obs === ref); }
     doc.meses.forEach(function(m){
       var antes = m.itens.length;
       m.itens = m.itens.filter(function(it){ return !tem(it); });
