@@ -46,6 +46,10 @@ async function mudarDoc(fn){
 }
 const marcarRobo = detalhe => db("robo", { method: "POST", headers: { Prefer: "resolution=merge-duplicates" }, body: JSON.stringify({ id: "whatsapp", ultima_leitura: new Date().toISOString(), detalhe }) }).catch(e => log("robo:", e.message));
 const atualizar = (id, campos) => db("mensagens?id=eq." + encodeURIComponent(id), { method: "PATCH", body: JSON.stringify({ ...campos, atualizado: new Date().toISOString() }) });
+const lerRegras = () => db("regras?select=palavra,cat").catch(() => []);
+async function aprender(l){
+  if(l && l.length) await db("regras", { method: "POST", headers: { Prefer: "resolution=merge-duplicates" }, body: JSON.stringify(l.filter(x => x.palavra)) }).catch(e => log("regras:", e.message));
+}
 async function contagem(){
   const [r] = await db("robo?select=ultima_leitura");
   const ms = await db("mensagens?select=situacao");
@@ -82,7 +86,7 @@ const refDe = msg => `WhatsApp ${msg.quando.toLocaleDateString("pt-BR", { timeZo
 /* entende a mensagem e devolve {acao, ctx} (sem gravar nada) */
 async function entender(msg, doc, texto, arquivo){
   const e = lerEstado(), agora = msg.quando;
-  const ctx = { agora, ref: refDe(msg), linhas: V.linhas(doc, agora), memoria: e.memoria || [], arquivo: arquivo && path.basename(arquivo) };
+  const ctx = { agora, ref: refDe(msg), linhas: V.linhas(doc, agora), memoria: e.memoria || [], arquivo: arquivo && path.basename(arquivo), regras: await lerRegras(), pergunta: e.pergunta };
   /* a dúvida pendente vale se a mensagem cita a pergunta ou veio até 24 h depois, e se ainda está "a conferir" */
   const ag = e.aguardando;
   if(ag && (msg.citado === ag.perguntaId || agora - new Date(ag.quando) < 864e5)){
@@ -90,8 +94,14 @@ async function entender(msg, doc, texto, arquivo){
     if(r && r.situacao === "conferir") ctx.aguardando = ag;
   }
   if(msg.tipo === "texto"){
-    const at = V.atalho(texto, { doc, agora, robo: await contagem() });
+    const at = V.atalho(texto, { doc, agora, robo: await contagem(), regras: ctx.regras, pergunta: ctx.pergunta });
+    if(at && at.limparPergunta) mudarEstado(x => { delete x.pergunta; });
     if(at && at.resposta) return { acao: { acao: "consulta", resposta: at.resposta }, ctx };
+    if(at && at.esquecerRegra){
+      const l = await db("regras?palavra=eq." + encodeURIComponent(at.esquecerRegra), { method: "DELETE", headers: { Prefer: "return=representation" } });
+      return { acao: { acao: "consulta", resposta: l && l.length ? `Esqueci a regra "${at.esquecerRegra}".` : `Não tenho regra para "${at.esquecerRegra}". Mande "regras" para ver as que existem.` }, ctx };
+    }
+    if(at && at.acao){ ctx.confirmado = !!at.confirmado; return { acao: at.acao, ctx }; }
     if(at && at.desfazer){
       const alvo = (e.confirmacoes || []).find(x => x.id === msg.citado) || e.ultimoLancamento;
       if(alvo) ctx.desfazer = alvo;
@@ -122,6 +132,9 @@ async function processar(msg){
     }
     const { acao, ctx } = await entender(msg, (await lerDoc()).dados, texto, arquivo);
     const r = await mudarDoc(d => V.executar(acao, d, ctx));
+    if(r.aprendidas) await aprender(r.aprendidas);
+    if(r.confirmar) mudarEstado(x => { x.pergunta = r.confirmar; });
+    if(r.limparPergunta) mudarEstado(x => { delete x.pergunta; });
     const proposta = { itens: r.itens || acao.itens || [], conteudo: acao.conteudo || "", duvida: r.pergunta || "", ref: r.ref || ctx.ref, aplicado: r.aplicado || [] };
     if(acao.acao === "resposta_duvida" && ctx.aguardando && r.mudou){
       await atualizar(ctx.aguardando.mensagemId, { situacao: "lancado", proposta });
@@ -157,7 +170,9 @@ async function responder(msg, r, ctx, texto){
     const doc = (await lerDoc()).dados, venc = C.vencendo(doc, new Date()), n = (await contagem()).conferir;
     const partes = [venc.length ? C.textoVencendo(venc) : "", n ? n + (n === 1 ? " item" : " itens") + " a conferir" : ""].filter(Boolean);
     if(partes.length) corpo += "\n\n📌 Hoje: " + partes.join(" · ");
-    mudarEstado(x => { x.diaPendencias = dia; });
+    const f = !e.pergunta && r.situacao !== "conferir" ? C.fechamento(doc, new Date()) : null;
+    if(f) corpo += "\n\n" + f.texto;
+    mudarEstado(x => { x.diaPendencias = dia; if(f) x.pergunta = f.pergunta; });
   }
   const enviada = await enviar(`${V.PREFIXO} ${corpo}`, msg.bruto);
   lembrar(texto, r.resposta);

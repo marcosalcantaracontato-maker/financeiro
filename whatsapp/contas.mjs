@@ -74,3 +74,58 @@ export function dadosParaPergunta(doc, agora){
       m.itens.filter(it => it.nome).map(it => `- ${it.nome} ${brl(it.valor || 0)} · ${caminho(cat(it.cat))} · ${st(it)}${it.det && it.det.venc ? " · vence " + dataBr(it.det.venc) : ""}`).join("\n");
   }).join("\n\n");
 }
+
+/* ---------- sobra entre meses (index.html: recalcularCorrente, ligarSobra, desenharAvisoSobra) ----------
+   A decisão mora no mês: sobraAnterior "pendente" (o site mostra "Trazer para…?"), "sim" (tem a entrada automática
+   "Sobra do mês anterior", que acompanha o mês de antes) ou "nao". Site e WhatsApp leem e gravam o mesmo campo. */
+const centavos = v => Math.round(v * 100) / 100;
+export function ajustarSobras(doc){
+  let ant = null;
+  doc.meses.forEach(m => {
+    if(m.tipo === "cenario") return;
+    const e = (m.entradas || []).find(x => x.auto && x.auto.tipo === "sobra");
+    if(e && e.auto.vinculada){
+      e.valor = ant ? Math.max(0, centavos(resumoMes(doc, ant).sobra)) : 0;
+      e.nome = ant ? "Sobra de " + (ant.nome || "mês anterior") : "Sobra do mês anterior";
+      m.entrada = m.entradas.reduce((s, x) => s + (Number(x.valor) || 0), 0);
+    }
+    ant = m;
+  });
+  return doc;
+}
+const anteriorReal = (doc, m) => { for(let k = doc.meses.indexOf(m) - 1; k >= 0; k--) if(doc.meses[k].tipo !== "cenario") return doc.meses[k]; return null; };
+/* pergunta de fechamento, se cabe: o mês atual está "pendente" ou ainda não existe (e o anterior é o último real) */
+export function fechamento(doc, agora){
+  ajustarSobras(doc);
+  const nome = hoje(agora).mes, atual = mesPorNome(doc, nome), reaisL = doc.meses.filter(m => m.tipo !== "cenario");
+  let origem;
+  if(atual){ if(atual.sobraAnterior !== "pendente") return null; origem = anteriorReal(doc, atual); }
+  else { origem = reaisL[reaisL.length - 1]; if(!origem || norm(origem.nome) === norm(nome)) return null; }
+  if(!origem) return null;
+  const s = centavos(resumoMes(doc, origem).sobra);
+  const pergunta = { tipo: "sobra", origem: origem.id, destino: nome };
+  if(s <= 0.005) return { pergunta, texto: `📅 ${textoResumo(doc, origem)}.\n${origem.nome} terminou ${s < 0 ? "com falta de " + brl(-s) : "zerado"}: nada passa para ${nome}. Responda "ok".` };
+  return { pergunta, texto: `📅 Fechamento — ${textoResumo(doc, origem)}.\nSobrou ${brl(s)} em ${origem.nome}. Vira entrada de ${nome}? Responda "sim", outro valor (ex.: "300") ou "não".` };
+}
+/* resposta ao fechamento: "sim" | número | "nao" (ou "ok" quando não sobrou) */
+export function responderSobra(doc, p, resp, mesPara){
+  ajustarSobras(doc);
+  const origem = doc.meses.find(m => m.id === p.origem);
+  if(!origem) return { mudou: false, resposta: "Esse mês não existe mais no site." };
+  const dest = mesPara(doc, p.destino, origem), s = centavos(resumoMes(doc, origem).sobra);
+  if(dest.sobraAnterior === "sim" || dest.sobraAnterior === "nao") return { mudou: false, resposta: `Isso já foi decidido no site: ${dest.sobraAnterior === "sim" ? "a sobra entra" : "a sobra não entra"} em ${dest.nome}.` };
+  const limpa = () => { if(dest.entradas.length === 1 && !dest.entradas[0].valor && !dest.entradas[0].cx && !dest.entradas[0].auto) dest.entradas.splice(0, 1); };
+  if(resp === "sim" && s > 0.005){
+    limpa(); dest.entradas.push({ nome: "Sobra de " + origem.nome, valor: Math.max(0, s), auto: { tipo: "sobra", vinculada: true } });
+    dest.sobraAnterior = "sim";
+  } else if(typeof resp === "number" && resp > 0){
+    limpa(); dest.entradas.push({ nome: "Sobra de " + origem.nome, valor: centavos(resp) });
+    dest.sobraAnterior = "nao";
+  } else dest.sobraAnterior = "nao";
+  if(!dest.entradas.length) dest.entradas.push({ nome: "Entrada", valor: 0 });
+  dest.entrada = dest.entradas.reduce((t, x) => t + (Number(x.valor) || 0), 0);
+  ajustarSobras(doc);
+  const txt = resp === "sim" && s > 0.005 ? `💰 ${brl(s)} de ${origem.nome} entra em ${dest.nome} (acompanha ${origem.nome} se ele mudar).`
+    : typeof resp === "number" && resp > 0 ? `💰 Entrada "Sobra de ${origem.nome}" de ${brl(resp)} em ${dest.nome}.` : `Ok, nada de ${origem.nome} passa para ${dest.nome}.`;
+  return { mudou: true, resposta: txt + "\n" + textoResumo(doc, dest) + "\n" + SITE };
+}

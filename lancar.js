@@ -13,21 +13,47 @@
   /* nome canônico do mês ("novembro" → "Novembro"); "" se não for nome de mês */
   function nomeMes(s){ var n = norm(s); for(var i = 0; i < 12; i++) if(norm(MESES[i]) === n) return MESES[i]; return ""; }
 
-  /* acha o mês real com esse nome (o último, se houver mais de um); se não houver, aproveita o "Novo mês"
-     vazio ou cria um novo depois do último mês real, como o botão "novo mês" do app */
-  function mesPara(doc, nome){
+  var PASSO = {diario:[1,"d"], semanal:[7,"d"], quinzenal:[14,"d"], mensal:[1,"m"], bimestral:[2,"m"], trimestral:[3,"m"], semestral:[6,"m"], anual:[12,"m"]};
+  function iso(d){ return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
+  /* mesmas contas do app (somarPeriodo / vencNoMesSeguinte) */
+  function somarPeriodo(s, freq){
+    var p = PASSO[freq], a = s.split("-").map(Number);
+    if(p[1] === "d") return iso(new Date(a[0], a[1] - 1, a[2] + p[0]));
+    var alvo = new Date(a[0], a[1] - 1 + p[0], 1), ult = new Date(alvo.getFullYear(), alvo.getMonth() + 1, 0).getDate();
+    return iso(new Date(alvo.getFullYear(), alvo.getMonth(), Math.min(a[2], ult)));
+  }
+  function vencNoMesSeguinte(s, freq){
+    var a = s.split("-").map(Number), inicio = iso(new Date(a[0], a[1], 1)), d = somarPeriodo(s, freq), g = 0;
+    while(d < inicio && g++ < 400) d = somarPeriodo(d, freq);
+    return d;
+  }
+  function statusConta(doc){ var s = doc.status.filter(function(x){ return (x.modo || "conta") === "conta"; })[0]; return s ? s.id : null; }
+  function recorrente(it){ return !!(it.det && PASSO[it.det.freq]); }
+
+  /* acha o mês real com esse nome: o último (ou, com "depois", o primeiro depois desse mês); se não houver,
+     aproveita o "Novo mês" vazio ou cria um depois do último mês real, como "Novo mês copiando" do app faz com
+     as contas recorrentes: elas vêm do mês real anterior, Pendente e com o vencimento do período seguinte */
+  function mesPara(doc, nome, depois){
     var reais = doc.meses.filter(function(m){ return m.tipo !== "cenario"; });
-    var achados = reais.filter(function(m){ return norm(m.nome) === norm(nome); });
-    if(achados.length) return achados[achados.length - 1];
+    var achados = reais.filter(function(m){ return norm(m.nome) === norm(nome) && (!depois || doc.meses.indexOf(m) > doc.meses.indexOf(depois)); });
+    if(achados.length) return depois ? achados[0] : achados[achados.length - 1];
     var livre = reais.filter(function(m){ return norm(m.nome) === "novo mes" && m.itens.every(vazio); })[0];
-    if(livre){ livre.nome = nome; return livre; }
+    if(livre && !depois){ livre.nome = nome; return livre; }
     var ultimo = reais[reais.length - 1];
+    var fixas = ultimo ? ultimo.itens.filter(recorrente).map(function(it){
+      var r = {nome:it.nome, valor:it.valor, cat:it.cat, status:statusConta(doc)}, d = {};
+      for(var k in it.det) if(k !== "venc" && k !== "obs") d[k] = it.det[k];
+      if(it.det.venc) d.venc = vencNoMesSeguinte(it.det.venc, it.det.freq);
+      if(it.cx) r.cx = it.cx;
+      r.det = d; return r;
+    }) : [];
     var novo = {id:idNovo("mes"), nome:nome, tipo:"real", entrada:0, entradas:[{nome:"Entrada", valor:0}],
       baseSaidas: ultimo ? !!ultimo.baseSaidas : false, sobraAnterior: ultimo ? "pendente" : "nao", transferencias:[],
-      itens:[{nome:"", valor:0, cat:null, status:null}]};
+      itens:fixas.concat([{nome:"", valor:0, cat:null, status:null}])};
     doc.meses.splice(ultimo ? doc.meses.indexOf(ultimo) + 1 : 0, 0, novo);
     return novo;
   }
+  function proximoNome(nome){ var i = MESES.indexOf(nomeMes(nome)); return MESES[(i + 1) % 12]; }
 
   /* confere um lançamento contra os dados: devolve a lista de problemas (vazia = ok) */
   function problemas(doc, it){
@@ -37,10 +63,16 @@
       if(!nomeMes(it.mes)) p.push("mês inválido");
       if(!(Number(it.valor) > 0)) p.push("sem valor");
     } else if(it.destino !== "vida") p.push("destino inválido");
-    if(it.destino === "entrada") return p;   /* entrada do mês não tem categoria nem status */
+    if(it.destino === "entrada") return p.concat(extras(doc, it));   /* entrada do mês não tem categoria nem status */
     if(it.cat && !doc.categorias.some(function(c){ return c.id === it.cat; })) p.push("categoria inexistente");
     if(!it.cat) p.push("sem categoria");
     if(!doc.status.some(function(s){ return s.id === it.status; })) p.push("status inexistente");
+    return p.concat(extras(doc, it));
+  }
+  function extras(doc, it){
+    var p = [];
+    if(it.cx && !(doc.caixinhas || []).some(function(c){ return c.id === it.cx; })) p.push("caixinha inexistente");
+    if(it.parcelas != null && !(Number(it.parcelas) >= 1 && Number(it.parcelas) <= 48)) p.push("parcelas inválidas");
     return p;
   }
 
@@ -60,20 +92,32 @@
         return;
       }
       var m = mesPara(doc, nomeMes(it.mes));
+      var cx = it.cx && (doc.caixinhas || []).some(function(c){ return c.id === it.cx; }) ? it.cx : null;
       if(it.destino === "entrada"){
         var e = {nome:String(it.nome).trim(), valor:Math.round(Number(it.valor) * 100) / 100};
+        if(cx) e.cx = cx;   /* resgate de caixinha */
         /* a linha "Entrada" zerada do mês novo é trocada pela de verdade */
         var i0 = m.entradas.findIndex(function(x){ return !Number(x.valor) && !x.cx && !x.auto; });
         if(i0 >= 0) m.entradas[i0] = e; else m.entradas.push(e);
         m.entrada = m.entradas.reduce(function(s, x){ return s + (Number(x.valor) || 0); }, 0);
-        aplicado.push({mes:m.id, nome:e.nome, valor:e.valor});
+        aplicado.push({mes:m.id, nome:e.nome, valor:e.valor, cx:cx});
         return;
       }
       det.natureza = "despesa";
-      var novo = {nome:String(it.nome).trim(), valor:Math.round(Number(it.valor) * 100) / 100, cat:it.cat || null, status:it.status || null, det:det};
-      var k = m.itens.length;
-      while(k > 0 && vazio(m.itens[k - 1])) k--;   /* entra antes das linhas em branco do fim */
-      m.itens.splice(k, 0, novo);
+      if(PASSO[it.freq]) det.freq = it.freq;
+      /* parcelado: um lançamento por mês, centavos que sobram na 1ª; a partir da 2ª, Pendente */
+      var n = Math.max(1, Math.floor(Number(it.parcelas) || 1)), total = Math.round(Number(it.valor) * 100);
+      var parte = Math.floor(total / n), nome = String(it.nome).trim();
+      for(var p = 0; p < n; p++){
+        var novo = {nome: n > 1 ? nome + " (" + (p + 1) + "/" + n + ")" : nome, valor:(p === 0 ? total - parte * (n - 1) : parte) / 100,
+          cat:it.cat || null, status: p === 0 ? (it.status || null) : statusConta(doc), det:JSON.parse(JSON.stringify(det))};
+        if(p > 0) delete novo.det.venc;
+        if(cx) novo.cx = cx;
+        var k = m.itens.length;
+        while(k > 0 && vazio(m.itens[k - 1])) k--;   /* entra antes das linhas em branco do fim */
+        m.itens.splice(k, 0, novo);
+        if(p < n - 1) m = mesPara(doc, proximoNome(m.nome), m);
+      }
     });
     return aplicado;
   }
@@ -91,7 +135,7 @@
     if(doc.vida){ var a = doc.vida.length; doc.vida = doc.vida.filter(function(v){ return !tem(v); }); n += a - doc.vida.length; }
     (entradas || []).forEach(function(e){
       var m = doc.meses.find(function(x){ return x.id === e.mes; }); if(!m) return;
-      var k = m.entradas.findIndex(function(x){ return x.nome === e.nome && x.valor === e.valor && !x.cx && !x.auto; });
+      var k = m.entradas.findIndex(function(x){ return x.nome === e.nome && x.valor === e.valor && (x.cx || null) === (e.cx || null) && !x.auto; });
       if(k < 0) return;
       m.entradas.splice(k, 1); n++;
       if(!m.entradas.length) m.entradas.push({nome:"Entrada", valor:0});
@@ -101,7 +145,8 @@
   }
   function jaLancado(doc, ref){ return JSON.stringify(doc).indexOf(JSON.stringify(ref).slice(1, -1)) >= 0; }
 
-  var api = {lancar:lancar, desfazer:desfazer, problemas:problemas, jaLancado:jaLancado, vazio:vazio, nomeMes:nomeMes, MESES:MESES, NATUREZAS:NATUREZAS};
+  var api = {lancar:lancar, desfazer:desfazer, problemas:problemas, jaLancado:jaLancado, vazio:vazio, nomeMes:nomeMes, mesPara:mesPara,
+    proximoNome:proximoNome, statusConta:statusConta, MESES:MESES, NATUREZAS:NATUREZAS, FREQS:Object.keys(PASSO)};
   if(typeof module === "object" && module.exports) module.exports = api;
   else raiz.lancamentos = api;
 })(this);

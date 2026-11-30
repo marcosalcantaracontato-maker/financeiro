@@ -26,7 +26,7 @@ assert(/Ainda não existe o mês Dezembro/.test(C.textoPendentes(d, null, new Da
 const ref = "WhatsApp 29/11 · ref Z1";
 const ap = L.lancar(d, [{destino:"mes", mes:"Novembro", nome:"Almoço", valor:35, cat:null, status:"c"}, {destino:"entrada", mes:"Novembro", nome:"CapiHub", valor:1500},
   {destino:"vida", nome:"Japão", cat:null, status:"p", natureza:"objetivo"}], ref);
-assert.deepStrictEqual(ap, [{mes:"m1", nome:"CapiHub", valor:1500}]);
+assert.deepStrictEqual(ap, [{mes:"m1", nome:"CapiHub", valor:1500, cx:null}]);
 assert.strictEqual(C.resumoMes(d, m).entradas, 2500);
 assert.strictEqual(L.desfazer(d, ref, ap), 3);
 assert.strictEqual(C.resumoMes(d, m).entradas, 1000); assert.strictEqual(d.vida.length, 0);

@@ -79,7 +79,8 @@
     tirar.addEventListener("click", function(){ linha.remove(); });
     linha.ler = function(){
       return {destino:destino.value, mes:destino.value !== "vida" ? mes.value : "", nome:nome.value.trim(), valor:Number(valor.value) || 0,
-        cat:cat.value, status:st.value, venc:it.venc || "", natureza:it.natureza || "", descricao:it.descricao || ""};
+        cat:cat.value, status:st.value, venc:it.venc || "", natureza:it.natureza || "", descricao:it.descricao || "",
+        parcelas:it.parcelas || 1, freq:it.freq || "", cx:it.cx || ""};
     };
     return linha;
   }
@@ -113,9 +114,17 @@
       var ref = p.ref || ("WhatsApp · ref " + m.id);
       if(!L.jaLancado(doc, ref)){ L.lancar(doc, lista, ref); app.aplicar(doc); }
       aceitar.disabled = true;
+      aprender(lista, p.itens || []);
       fechar(m, "aceito", {itens:lista, conteudo:p.conteudo, duvida:p.duvida, ref:ref}).then(function(){ c.remove(); });
     });
     return c;
+  }
+  /* categoria trocada ao aceitar vira regra aprendida (o robô usa nas próximas mensagens) */
+  function palavraDe(n){ return String(n || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\(\d+\/\d+\)/g, "").replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim(); }
+  function aprender(lista, antes){
+    var novas = lista.filter(function(it, k){ return it.cat && it.destino !== "entrada" && antes[k] && antes[k].cat !== it.cat; })
+      .map(function(it){ return {palavra:palavraDe(it.nome), cat:it.cat}; }).filter(function(r){ return r.palavra; });
+    if(novas.length) nv.api("regras", {method:"POST", headers:{Prefer:"resolution=merge-duplicates"}, body:JSON.stringify(novas)}).catch(function(){});
   }
   function fechar(m, situacao, proposta){
     return nv.api("mensagens?id=eq." + encodeURIComponent(m.id), {method:"PATCH", body:JSON.stringify({situacao:situacao, proposta:proposta, atualizado:new Date().toISOString()})})

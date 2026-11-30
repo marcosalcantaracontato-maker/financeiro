@@ -3,7 +3,9 @@
 // gravação condicional, então precisa dar o mesmo resultado se for repetida sobre uma versão nova do documento).
 import { createRequire } from "module";
 import * as C from "./contas.mjs";
+import * as X from "./caixas.mjs";
 const L = createRequire(import.meta.url)("../lancar.js");
+const idNovo = p => p + "-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 7);
 
 export const PREFIXO = "🤖 Assistente:";
 export const doRobo = texto => String(texto || "").trimStart().startsWith(PREFIXO);
@@ -12,7 +14,10 @@ const AJUDA = `O que dá para pedir:
 • Lançar: "almoço 35 no pix", "mercado 42, padaria 12", foto de comprovante, áudio
 • Entrada: "caiu 1.500 da CapiHub"
 • Status: "paguei a luz", "adia a academia", "cancela o Spotify"
-• Corrigir: "muda o almoço para 38", "apaga o último", ou "desfaz"
+• Parcelado/fixo: "tênis 300 em 3x", "internet 99 todo mês dia 10"
+• Caixinhas: "guarda 200 na viagem", "tira 50 da reserva", "passa 100 da reserva pra viagem", "cria a caixinha Carro com meta de 20 mil", "caixinhas"
+• Corrigir: "muda o almoço para 38", "era Transporte", "apaga o último", ou "desfaz"
+• Regras: "regras", "esquece a regra do uber"
 • Perguntar: "quanto posso gastar?", "posso gastar 300?", "o que falta pagar?", "como está novembro?"
 • "status": como estou funcionando
 ${C.SITE}`;
@@ -20,6 +25,19 @@ ${C.SITE}`;
 /* atalhos que não precisam do Claude. ctx: {doc, agora, robo:{ultima, lancados, conferir}} */
 export function atalho(texto, ctx){
   const t = norm(texto).replace(/[?!.]+$/, "");
+  /* resposta a uma pergunta de sim/não feita pelo robô (fechamento do mês, excluir caixinha) */
+  if(ctx.pergunta){
+    const num = t.match(/^(?:r\$\s*)?([\d.]+(?:,\d{1,2})?)$/);
+    const resp = /^(sim|s|pode|ok|confirmo|isso)$/.test(t) ? "sim" : /^(nao|n|nem|cancela)$/.test(t) ? "nao" : num ? Number(num[1].replace(/\./g, "").replace(",", ".")) : null;
+    if(resp !== null && ctx.pergunta.tipo === "sobra") return { acao: { acao: "sobra", resp } };
+    if(resp !== null && ctx.pergunta.tipo === "excluirCx") return resp === "sim" ? { acao: { acao: "caixinha", caixa: { op: "excluir", cx: ctx.pergunta.cx } }, confirmado: true } : { resposta: "Ok, não excluí.", limparPergunta: true };
+  }
+  if(/^regras$/.test(t)) return { resposta: (ctx.regras || []).length ? "Regras aprendidas:\n" + ctx.regras.map(r => `• ${r.palavra} → ${nomeCat(ctx.doc, r.cat)}`).join("\n") : "Ainda não aprendi nenhuma regra. Elas nascem quando você corrige a categoria de um lançamento." };
+  const esq = t.match(/^(?:esquece|apaga|remove|tira) a regra d[oae]s?\s+(.+)$/);
+  if(esq) return { esquecerRegra: palavraDe(esq[1]) };
+  if(/^(caixinhas|minhas caixinhas|como estao (as )?(minhas )?caixinhas)$/.test(t)) return { resposta: X.textoTodas(ctx.doc) };
+  const rp = rapido(texto, ctx);
+  if(rp) return { acao: { acao: "lancar", certeza: true, itens: [rp], conteudo: texto } };
   if(/^(ajuda|help|menu|comandos)$/.test(t)) return { resposta: AJUDA };
   if(/^status$/.test(t)) return { resposta: `Ligado ✅ · última leitura ${ctx.robo.ultima || "agora"} · ${ctx.robo.lancados} lançados · ${ctx.robo.conferir} a conferir\n${C.SITE}` };
   if(/^(desfaz|desfazer|desfaca|cancela isso|cancela o ultimo lancamento)$/.test(t)) return { desfazer: true };
@@ -29,6 +47,20 @@ export function atalho(texto, ctx){
   if(/quanto (ainda )?(posso|da pra|da para|consigo) gastar/.test(t)) return { resposta: C.textoPossoGastar(ctx.doc, m, 0, ctx.agora) };
   if(/^(o que|oque|quanto) (falta|tenho que|ainda tenho que|preciso) pagar|^pendencias$|^contas a pagar$/.test(t)) return { resposta: C.textoPendentes(ctx.doc, m, ctx.agora) };
   return null;
+}
+
+/* "uber 18", "padaria 12,50 no pix": se o nome bate com uma regra aprendida, lança sem chamar o Claude */
+export const palavraDe = nome => norm(nome).replace(/\(\d+\/\d+\)/g, "").replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
+export function rapido(texto, ctx){
+  const m = String(texto || "").trim().match(/^([^\d,;\n]{2,40}?)\s+(?:r\$\s*)?(\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?|\d+(?:[.,]\d{1,2})?)(?:\s+(?:no|na|em|via|pelo|pela)\s+(pix|d[eé]bito|cr[eé]dito|dinheiro|cart[aã]o))?$/i);
+  if(!m) return null;
+  const p = palavraDe(m[1]), regra = (ctx.regras || []).find(r => p === r.palavra);
+  if(!regra || !ctx.doc.categorias.some(c => c.id === regra.cat)) return null;
+  const pago = ctx.doc.status.find(s => s.modo === "pago");
+  const valor = Number(m[2].replace(/\.(?=\d{3}(\D|$))/g, "").replace(",", "."));
+  if(!pago || !(valor > 0)) return null;
+  const nome = m[1].trim();
+  return { destino: "mes", nome: nome.charAt(0).toUpperCase() + nome.slice(1), valor, mes: C.hoje(ctx.agora).mes, cat: regra.cat, status: pago.id, venc: "", natureza: "", descricao: m[3] ? m[3].toLowerCase() : "", parcelas: 1, freq: "", cx: "" };
 }
 
 /* lançamentos que o Claude pode apontar para mudar status/corrigir: mês atual e anterior + Gestão da Vida em aberto */
@@ -43,9 +75,14 @@ export function linhas(doc, agora){
 
 const ITEM = { type: "object", required: ["destino", "nome", "valor", "mes", "cat", "status", "venc", "natureza", "descricao"], properties: {
   destino: { enum: ["mes", "entrada", "vida"] }, nome: { type: "string" }, valor: { type: "number" }, mes: { type: "string" }, cat: { type: "string" },
-  status: { type: "string" }, venc: { type: "string" }, natureza: { type: "string" }, descricao: { type: "string" } } };
-export const ESQUEMA = JSON.stringify({ type: "object", required: ["acao", "itens", "alvos", "resposta", "certeza", "duvida", "conteudo"], properties: {
-  acao: { enum: ["lancar", "status", "corrigir", "consulta", "resposta_duvida", "conversa"] },
+  status: { type: "string" }, venc: { type: "string" }, natureza: { type: "string" }, descricao: { type: "string" },
+  parcelas: { type: "integer" }, freq: { type: "string" }, cx: { type: "string" } } };
+ITEM.required.push("parcelas", "freq", "cx");
+const CAIXA = { type: "object", required: ["op", "cx", "nome", "meta", "prazo", "inicial", "mae", "grupo", "para", "valor"], properties: {
+  op: { enum: ["", "criar", "editar", "excluir", "transferir", "consultar"] }, cx: { type: "string" }, nome: { type: "string" }, meta: { type: "number" },
+  prazo: { type: "string" }, inicial: { type: "number" }, mae: { type: "string" }, grupo: { type: "string" }, para: { type: "string" }, valor: { type: "number" } } };
+export const ESQUEMA = JSON.stringify({ type: "object", required: ["acao", "itens", "alvos", "caixa", "resposta", "certeza", "duvida", "conteudo"], properties: {
+  acao: { enum: ["lancar", "status", "corrigir", "caixinha", "consulta", "resposta_duvida", "conversa"] }, caixa: CAIXA,
   itens: { type: "array", items: ITEM },
   alvos: { type: "array", items: { type: "object", required: ["n", "novoStatus", "nome", "valor", "cat", "apagar"], properties: {
     n: { type: "integer" }, novoStatus: { type: "string" }, nome: { type: "string" }, valor: { type: "number" }, cat: { type: "string" }, apagar: { type: "boolean" } } } },
@@ -56,6 +93,7 @@ Escolha UMA ação:
 - "lancar": gasto, conta, compra, pagamento ou entrada de dinheiro novo → preencha "itens".
 - "status": mudar o status de lançamento(s) que já existem ("paguei a luz" → status já pago; "adia a academia" → adiado; "cancela o Spotify" → cancelado) → "alvos" com n e novoStatus.
 - "corrigir": mudar nome, valor, categoria ou apagar lançamento(s) existentes ("muda o almoço para 38", "apaga o último") → "alvos".
+- "caixinha": criar, editar (nome, meta, prazo, saldo inicial, grupo), excluir, transferir entre caixinhas ou consultar uma caixinha → preencha "caixa". Guardar dinheiro numa caixinha ou tirar dela NÃO é "caixinha": é "lancar" (veja abaixo).
 - "resposta_duvida": a mensagem responde à DÚVIDA PENDENTE (se houver) → "itens" finais completos do lançamento original, já corrigidos com a resposta.
 - "consulta": pergunta sobre os dados → responda em "resposta", curto (WhatsApp), usando SÓ os números dos DADOS (não recalcule nada que já esteja lá; some só o que for pedido). Se não der para responder com os dados, diga.
 - "conversa": cumprimento, agradecimento ou algo fora de finanças → "resposta" curta e cordial; nada muda.
@@ -64,6 +102,10 @@ Regras dos itens:
 - "cat": id EXATO da lista de categorias, a subcategoria mais específica. "status": id EXATO da lista de status. Gasto relatado ou comprovante sem dizer se foi pago → já pago (isso sozinho não é dúvida).
 - "venc": AAAA-MM-DD se for conta com vencimento, senão "". "descricao": detalhe curto útil ou "".
 - Nota/comprovante = um item com o total. Vários gastos diferentes = vários itens.
+- "parcelas": 1, ou o número de vezes em compra parcelada ("300 em 3x" → valor 300 TOTAL e parcelas 3). "freq": "" ou a recorrência de conta fixa ("todo mês" → mensal; também semanal, quinzenal, bimestral, trimestral, semestral, anual).
+- "cx": "" ou o id EXATO da caixinha. Guardar ("guarda 200 na viagem") = destino "mes", cx da caixinha, status já pago, cat "" (o código escolhe a de reserva). Tirar/resgatar ("tira 50 da reserva") = destino "entrada" com cx.
+- REGRAS APRENDIDAS: se o nome do gasto bate com uma regra, use a categoria dela.
+Regras da caixa: campos que não mudam: textos "", números -1 (meta, inicial, valor). "prazo" AAAA-MM (ou "-" para tirar o prazo). "mae": id da caixinha mãe ao criar subcaixinha, senão "". "cx": a caixinha alvo (em transferir, a de origem) e "para" a de destino. Fora de "caixinha", use op "" e os vazios.
 Regras dos alvos: "n" = número da linha em LANÇAMENTOS. Campos que não mudam: novoStatus "", nome "", valor 0, cat "", apagar false. "o último" = o de maior n do mês atual.
 certeza = false se houver dúvida real (valor ilegível, categoria ambígua, não dá para saber qual lançamento); explique em "duvida" como UMA pergunta curta e direta ao Marcos. Se certeza true, duvida "".
 "conteudo": uma frase do que a mensagem diz/mostra. Campos sem uso: listas vazias e textos "".`;
@@ -86,11 +128,25 @@ ${C.dadosParaPergunta(doc, msg.quando)}
 STATUS (id | nome | significado):
 ${doc.status.map(s => s.id + " | " + s.nome + " | " + (sig[s.modo] || s.modo)).join("\n")}
 
+CAIXINHAS (id | nome | nível | saldo | meta | prazo):
+${X.lista(doc)}
+
+GRUPOS (id | nome): ${doc.grupos.map(g => g.id + " | " + g.nome).join(" ; ")}
+
+REGRAS APRENDIDAS (palavra → categoria id): ${(ctx.regras || []).map(r => r.palavra + " → " + r.cat).join(" ; ") || "(nenhuma)"}
+
 CATEGORIAS (id | caminho):
 ${doc.categorias.map(c => c.id + " | " + caminho(c)).join("\n")}`;
 }
 
 const nomeCat = (doc, id) => { const c = doc.categorias.find(x => x.id === id); if(!c) return "sem categoria"; const p = c.pai && doc.categorias.find(x => x.id === c.pai); return (p ? p.nome + " › " : "") + c.nome; };
+const nomeCx = (doc, id) => ((doc.caixinhas || []).find(c => c.id === id) || { nome: "?" }).nome;
+const parcelaFinal = i => { let n = L.nomeMes(i.mes); for(let k = 1; k < i.parcelas; k++) n = L.proximoNome(n); return n; };
+/* categoria para "guardar na caixinha": a já usada com ela, senão uma de reserva/poupança (como o app) */
+function catCaixa(doc, cx){
+  for(const m of doc.meses) for(const it of m.itens) if(it.cx === cx && it.cat) return it.cat;
+  const c = doc.categorias.find(x => /reserva|guard|poupan|invest/i.test(x.nome)); return c ? c.id : "";
+}
 const nomeSt = (doc, id) => (doc.status.find(s => s.id === id) || { nome: "sem status" }).nome;
 function rodape(doc, agora, meses){
   const ms = [...new Set(meses)].map(n => C.mesPorNome(doc, n)).filter(Boolean);
@@ -100,8 +156,10 @@ function rodape(doc, agora, meses){
 function confirmacao(doc, itens, agora){
   const l = itens.map(i => i.destino === "entrada" ? `💰 Entrada em ${i.mes}: ${i.nome} ${C.brl(i.valor)}`
     : i.destino === "vida" ? `🌱 Gestão da Vida: ${i.nome}${i.valor ? " · " + C.brl(i.valor) : ""} · ${nomeCat(doc, i.cat)}`
-    : `✅ ${i.mes}: ${i.nome} ${C.brl(i.valor)} · ${nomeCat(doc, i.cat)} · ${nomeSt(doc, i.status)}${i.venc ? " · vence " + i.venc.slice(8, 10) + "/" + i.venc.slice(5, 7) : ""}`);
-  return `${l.join("\n")}\n${rodape(doc, agora, itens.filter(i => i.destino !== "vida").map(i => i.mes))}\nErrado? responda "desfaz" ou diga o que corrigir.\n${C.SITE}`;
+    : `✅ ${i.mes}: ${i.nome} ${C.brl(i.valor)}${i.parcelas > 1 ? ` em ${i.parcelas}x (${C.brl(Math.floor(i.valor * 100 / i.parcelas) / 100)}/mês até ${parcelaFinal(i)})` : ""} · ${nomeCat(doc, i.cat)} · ${i.parcelas > 1 ? "1ª " + nomeSt(doc, i.status) + ", demais Pendente" : nomeSt(doc, i.status)}${i.venc ? " · vence " + i.venc.slice(8, 10) + "/" + i.venc.slice(5, 7) : ""}${i.freq ? " · 🔁 " + i.freq : ""}${i.cx ? " · 🐷 " + nomeCx(doc, i.cx) : ""}`)
+    .map((t, k) => itens[k].destino === "entrada" && itens[k].cx ? `↩️ Resgate de ${nomeCx(doc, itens[k].cx)} em ${itens[k].mes}: ${C.brl(itens[k].valor)}` : t);
+  const cxsUsadas = [...new Set(itens.filter(i => i.cx).map(i => i.cx))].map(id => doc.caixinhas.find(c => c.id === id)).filter(Boolean);
+  return `${l.join("\n")}${cxsUsadas.length ? "\n" + cxsUsadas.map(c => X.texto(doc, c)).join("\n") : ""}\n${rodape(doc, agora, itens.filter(i => i.destino !== "vida").map(i => i.mes))}\nErrado? responda "desfaz" ou diga o que corrigir.\n${C.SITE}`;
 }
 
 /* acha no documento atual o lançamento que a linha apontava (por onde + nome + valor; a posição pode ter mudado) */
@@ -113,6 +171,13 @@ function achar(doc, l){
 
 /* ctx: {agora, ref, linhas, aguardando:{ref}, desfazer:{ref, entradas}} → {mudou, resposta, situacao, aplicado} */
 export function executar(a, doc, ctx){
+  C.ajustarSobras(doc);
+  if(a.acao === "sobra") return { ...C.responderSobra(doc, ctx.pergunta, a.resp, L.mesPara), situacao: "consulta", limparPergunta: true };
+  if(a.acao === "caixinha"){
+    if(!a.caixa || !a.caixa.op) return { mudou: false, resposta: "❓ " + (a.duvida || "O que fazer com a caixinha?"), situacao: "consulta" };
+    const r = X.operar(doc, a.caixa, { mes: C.mesAtual(doc, ctx.agora), confirmado: !!ctx.confirmado, idNovo });
+    return { ...r, resposta: r.resposta + (r.mudou ? "\n" + C.SITE : ""), situacao: "consulta", limparPergunta: !!ctx.confirmado };
+  }
   if(a.desfazer){
     if(!ctx.desfazer) return { mudou: false, resposta: "Não achei lançamento recente para desfazer.", situacao: "consulta" };
     const n = L.desfazer(doc, ctx.desfazer.ref, ctx.desfazer.entradas);
@@ -122,7 +187,11 @@ export function executar(a, doc, ctx){
   if(a.acao === "consulta" || a.acao === "conversa") return { mudou: false, resposta: a.resposta || "Não entendi. Mande \"ajuda\" para ver o que posso fazer.", situacao: "consulta" };
   if(a.acao === "lancar" || a.acao === "resposta_duvida"){
     const ref = a.acao === "resposta_duvida" && ctx.aguardando ? ctx.aguardando.ref : ctx.ref;
-    const itens = a.itens.map(i => ({ ...i, mes: i.destino !== "vida" ? (L.nomeMes(i.mes) || i.mes) : "" }));
+    const itens = a.itens.map(i => {
+      const r = { ...i, mes: i.destino !== "vida" ? (L.nomeMes(i.mes) || i.mes) : "", parcelas: Math.max(1, i.parcelas || 1), freq: L.FREQS.includes(i.freq) ? i.freq : "" };
+      if(r.cx && r.destino === "mes" && !r.cat) r.cat = catCaixa(doc, r.cx);
+      return r;
+    });
     const probl = itens.flatMap(i => L.problemas(doc, i).map(p => i.nome + ": " + p));
     if(!itens.length) return { mudou: false, resposta: a.resposta || "", situacao: "ignorado" };
     if(!a.certeza || probl.length){
@@ -135,7 +204,7 @@ export function executar(a, doc, ctx){
   }
   if(a.acao === "status" || a.acao === "corrigir"){
     if(!a.certeza) return { mudou: false, resposta: "❓ " + (a.duvida || "Qual lançamento?"), situacao: "consulta" };
-    const feitos = [], falhas = [], meses = [];
+    const feitos = [], falhas = [], meses = [], aprendidas = [];
     for(const al of a.alvos){
       const l = ctx.linhas.find(x => x.n === al.n), it = l && achar(doc, l);
       if(!it){ falhas.push(l ? l.nome : "linha " + al.n); continue; }
@@ -149,11 +218,11 @@ export function executar(a, doc, ctx){
       if(al.novoStatus && doc.status.some(s => s.id === al.novoStatus) && al.novoStatus !== it.status){ it.status = al.novoStatus; mud.push(nomeSt(doc, al.novoStatus)); }
       if(al.nome && al.nome !== it.nome){ mud.push(`nome "${al.nome}"`); it.nome = al.nome; }
       if(al.valor > 0 && al.valor !== it.valor){ it.valor = Math.round(al.valor * 100) / 100; mud.push(C.brl(it.valor)); }
-      if(al.cat && doc.categorias.some(c => c.id === al.cat) && al.cat !== it.cat){ it.cat = al.cat; mud.push(nomeCat(doc, al.cat)); }
+      if(al.cat && doc.categorias.some(c => c.id === al.cat) && al.cat !== it.cat){ it.cat = al.cat; mud.push(nomeCat(doc, al.cat)); aprendidas.push({ palavra: palavraDe(it.nome), cat: al.cat }); }
       feitos.push(mud.length ? `✏️ ${it.nome} → ${mud.join(" · ")}` : `${it.nome}: já estava assim`);
     }
     const resposta = [...feitos, ...falhas.map(f => `⚠️ Não achei "${f}" (mudou no site?). Nada feito nele.`), meses.length ? rodape(doc, ctx.agora, meses) : "", C.SITE].filter(Boolean).join("\n");
-    return { mudou: feitos.some(f => !f.endsWith("já estava assim")), resposta, situacao: "consulta" };
+    return { mudou: feitos.some(f => !f.endsWith("já estava assim")), resposta: resposta + (aprendidas.length ? "\n🧠 Aprendi: " + aprendidas.map(x => `"${x.palavra}" → ${nomeCat(doc, x.cat)}`).join(", ") : ""), situacao: "consulta", aprendidas };
   }
   return { mudou: false, resposta: "Não entendi. Mande \"ajuda\" para ver o que posso fazer.", situacao: "consulta" };
 }
