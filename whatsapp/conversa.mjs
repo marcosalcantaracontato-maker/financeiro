@@ -78,7 +78,8 @@ const ITEM = { type: "object", required: ["destino", "nome", "valor", "mes", "ca
   status: { type: "string" }, venc: { type: "string" }, natureza: { type: "string" }, descricao: { type: "string" },
   parcelas: { type: "integer" }, freq: { type: "string" }, cx: { type: "string" } } };
 ITEM.required.push("parcelas", "freq", "cx");
-const CAIXA = { type: "object", required: ["op", "cx", "nome", "meta", "prazo", "inicial", "mae", "grupo", "para", "valor"], properties: {
+const CAIXA = { type: "object", required: ["op", "cx", "nome", "meta", "prazo", "inicial", "mae", "grupo", "para", "valor", "origem"], properties: {
+  origem: { enum: ["", "novo", "geral"] },
   op: { enum: ["", "criar", "editar", "excluir", "transferir", "consultar"] }, cx: { type: "string" }, nome: { type: "string" }, meta: { type: "number" },
   prazo: { type: "string" }, inicial: { type: "number" }, mae: { type: "string" }, grupo: { type: "string" }, para: { type: "string" }, valor: { type: "number" } } };
 export const ESQUEMA = JSON.stringify({ type: "object", required: ["acao", "itens", "alvos", "caixa", "resposta", "certeza", "duvida", "conteudo"], properties: {
@@ -105,7 +106,7 @@ Regras dos itens:
 - "parcelas": 1, ou o número de vezes em compra parcelada ("300 em 3x" → valor 300 TOTAL e parcelas 3). "freq": "" ou a recorrência de conta fixa ("todo mês" → mensal; também semanal, quinzenal, bimestral, trimestral, semestral, anual).
 - "cx": "" ou o id EXATO da caixinha. Guardar ("guarda 200 na viagem") = destino "mes", cx da caixinha, status já pago, cat "" (o código escolhe a de reserva). Tirar/resgatar ("tira 50 da reserva") = destino "entrada" com cx.
 - REGRAS APRENDIDAS: se o nome do gasto bate com uma regra, use a categoria dela.
-Regras da caixa: campos que não mudam: textos "", números -1 (meta, inicial, valor). "prazo" AAAA-MM (ou "-" para tirar o prazo). "mae": id da caixinha mãe ao criar subcaixinha, senão "". "cx": a caixinha alvo (em transferir, a de origem) e "para" a de destino. Fora de "caixinha", use op "" e os vazios.
+Regras da caixa: campos que não mudam: textos "", números -1 (meta, inicial, valor). "prazo" AAAA-MM (ou "-" para tirar o prazo). "mae": id da caixinha mãe ao criar subcaixinha, senão "". "cx": a caixinha alvo (em transferir, a de origem) e "para" a de destino. Ao criar com valor ("cria a sub Hotel na Viagem e põe 100"): "valor" 100 e "origem" "novo" (dinheiro novo); "origem" "geral" só se disser que sai do que já estava na caixinha ("tira 100 do que já tinha", "dos 500"). Fora de "caixinha", use op "" e os vazios.
 Regras dos alvos: "n" = número da linha em LANÇAMENTOS. Campos que não mudam: novoStatus "", nome "", valor 0, cat "", apagar false. "o último" = o de maior n do mês atual.
 certeza = false se houver dúvida real (valor ilegível, categoria ambígua, não dá para saber qual lançamento); explique em "duvida" como UMA pergunta curta e direta ao Marcos. Se certeza true, duvida "".
 "conteudo": uma frase do que a mensagem diz/mostra. Campos sem uso: listas vazias e textos "".`;
@@ -175,7 +176,9 @@ export function executar(a, doc, ctx){
   if(a.acao === "sobra") return { ...C.responderSobra(doc, ctx.pergunta, a.resp, L.mesPara), situacao: "consulta", limparPergunta: true };
   if(a.acao === "caixinha"){
     if(!a.caixa || !a.caixa.op) return { mudou: false, resposta: "❓ " + (a.duvida || "O que fazer com a caixinha?"), situacao: "consulta" };
-    const r = X.operar(doc, a.caixa, { mes: C.mesAtual(doc, ctx.agora), confirmado: !!ctx.confirmado, idNovo });
+    const mes = C.mesAtual(doc, ctx.agora), pago = doc.status.find(s => s.modo === "pago");
+    const guardar = (cx, v) => L.lancar(doc, [{ destino: "mes", mes: mes.nome, nome: "Guardar " + cx.nome, valor: v, cat: catCaixa(doc, cx.id), status: pago ? pago.id : null, cx: cx.id }], ctx.ref);
+    const r = X.operar(doc, a.caixa, { mes, confirmado: !!ctx.confirmado, idNovo, guardar });
     return { ...r, resposta: r.resposta + (r.mudou ? "\n" + C.SITE : ""), situacao: "consulta", limparPergunta: !!ctx.confirmado };
   }
   if(a.desfazer){

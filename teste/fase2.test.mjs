@@ -82,3 +82,21 @@ assert(dz2.sobraAnterior === "nao" && dz2.entradas.some(e => e.nome === "Sobra d
 d = novo(); L.mesPara(d, "Dezembro"); d.meses[1].sobraAnterior = "nao";
 assert.strictEqual(C.fechamento(d, dez), null);   // decidido no site → nada
 console.log("fase2: ok");
+
+// 6. primeira sub numa caixinha que já tem R$ 500: o que era dela vai para a sub "Geral" (nada apagado)
+for(const [origem, geral, sub, mae] of [["novo", 500, 100, 600], ["geral", 400, 100, 500]]){
+  const d6 = novo(); d6.caixinhas = [{id:"res", nome:"Reserva", hex:"#7FB2D9", meta:1000, prazo:"2027-06", inicial:0, pai:null, grupo:null}];
+  d6.meses[0].itens.unshift({nome:"Guardar reserva", valor:500, cat:"r", status:"c", cx:"res"});
+  const r6 = V.executar({acao:"caixinha", caixa:cx({op:"criar", nome:"Emergência", mae:"res", valor:100, origem})}, d6, {...ctx(d6), ref:"WhatsApp · ref S" + origem});
+  const g = d6.caixinhas.find(c => c.nome === "Geral"), e = d6.caixinhas.find(c => c.nome === "Emergência"), m = d6.caixinhas.find(c => c.id === "res");
+  assert(r6.mudou && g && e && g.pai === "res" && e.pai === "res", r6.resposta);
+  assert.deepStrictEqual([X.saldo(d6, g), X.saldo(d6, e), X.saldo(d6, m)], [geral, sub, mae], origem);
+  assert(g.meta === 1000 && g.prazo === "2027-06" && m.meta === 0 && !m.prazo);           // meta/prazo da mãe passam para o Geral, como no site
+  assert.strictEqual(d6.meses[0].itens.find(i => i.nome === "Guardar reserva").cx, g.id);  // histórico continua ligado
+  assert.deepStrictEqual(d6.caixinhas.map(c => c.nome), ["Reserva", "Geral", "Emergência"]);
+  assert(/foi para a sub "Geral"/.test(r6.resposta));
+  if(origem === "novo") globalThis.docGeral = d6;
+}
+console.log("fase2 geral: ok");
+import { writeFileSync } from "fs";
+writeFileSync(process.env.TEMP + "/doc-geral.json", JSON.stringify(globalThis.docGeral));
