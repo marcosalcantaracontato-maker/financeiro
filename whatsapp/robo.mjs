@@ -12,6 +12,7 @@ import { fileURLToPath } from "url";
 import path from "path";
 import * as V from "./conversa.mjs";
 import * as C from "./contas.mjs";
+import * as G from "./agenda.mjs";
 
 const AQUI = path.dirname(fileURLToPath(import.meta.url));
 const env = Object.fromEntries(readFileSync(path.join(AQUI, "../.env"), "utf8").split(/\r?\n/).filter(Boolean).map(l => l.split(/=(.*)/s).slice(0, 2)));
@@ -89,12 +90,26 @@ async function entender(msg, doc, texto, arquivo){
   const ctx = { agora, ref: refDe(msg), linhas: V.linhas(doc, agora), memoria: e.memoria || [], arquivo: arquivo && path.basename(arquivo), regras: await lerRegras(), pergunta: e.pergunta };
   /* a dúvida pendente vale se a mensagem cita a pergunta ou veio até 24 h depois, e se ainda está "a conferir" */
   const ag = e.aguardando;
-  if(ag && (msg.citado === ag.perguntaId || agora - new Date(ag.quando) < 864e5)){
+  if(ag && (msg.citado === ag.perguntaId || agora - new Date(ag.desde || ag.quando) < 864e5)){
     const [r] = await db("mensagens?id=eq." + encodeURIComponent(ag.mensagemId) + "&select=situacao");
     if(r && r.situacao === "conferir") ctx.aguardando = ag;
   }
   if(msg.tipo === "texto"){
-    const at = V.atalho(texto, { doc, agora, robo: await contagem(), regras: ctx.regras, pergunta: ctx.pergunta });
+    const at = V.atalho(texto, { doc, agora, robo: await contagem(), regras: ctx.regras, pergunta: ctx.pergunta, aguardando: ctx.aguardando });
+    if(at && at.nota){
+      ctx.alvoNota = (e.confirmacoes || []).find(x => x.id === msg.citado) || e.ultimoLancamento || null;
+      return { acao: { acao: "nota", texto: at.nota }, ctx };
+    }
+    if(at && at.descartar && ctx.aguardando){
+      await atualizar(ctx.aguardando.mensagemId, { situacao: "descartado" });
+      mudarEstado(x => { delete x.aguardando; });
+      const prox = ctx.aguardando.revisao ? await proximaRevisao(ctx.aguardando.mensagemId, ctx) : "";
+      return { acao: { acao: "consulta", resposta: "🗑️ Descartada." + (prox ? "\n\n" + prox : "") }, ctx };
+    }
+    if(at && at.revisar){
+      const prox = await proximaRevisao(at.pular && ctx.aguardando ? ctx.aguardando.mensagemId : null, ctx);
+      return { acao: { acao: "consulta", resposta: prox || "Nada para conferir. 🎉" }, ctx };
+    }
     if(at && at.limparPergunta) mudarEstado(x => { delete x.pergunta; });
     if(at && at.resposta) return { acao: { acao: "consulta", resposta: at.resposta }, ctx };
     if(at && at.esquecerRegra){
@@ -109,6 +124,18 @@ async function entender(msg, doc, texto, arquivo){
     }
   }
   return { acao: await claude(V.prompt({ ...msg, texto }, doc, ctx)), ctx };
+}
+
+/* revisão em bloco: monta a pergunta do próximo item de "A conferir" (depois de "depoisDe", se houver) e deixa
+   em ctx.novoAguardando o que vira a dúvida pendente quando a mensagem for enviada */
+async function proximaRevisao(depoisDe, ctx){
+  const l = await db("mensagens?situacao=in.(conferir,erro)&order=recebida&select=id,recebida,tipo,texto,proposta,detalhe");
+  const resto = l.filter(m => m.id !== depoisDe), k = depoisDe ? l.findIndex(m => m.id === depoisDe) : -1;
+  const m = (k >= 0 ? resto.slice(k).concat(resto.slice(0, k)) : resto)[0];
+  if(!m) return "";
+  const p = m.proposta || {}, pergunta = p.duvida || (m.detalhe ? "Deu erro ao ler esta. O que é e quanto foi?" : "O que é e quanto foi?");
+  ctx.novoAguardando = { ref: p.ref || "WhatsApp · ref " + m.id, mensagemId: m.id, pergunta, conteudo: p.conteudo || m.texto || m.tipo, itens: p.itens || [], quando: m.recebida, desde: new Date().toISOString(), revisao: true };
+  return `🔎 Conferir (${l.findIndex(x => x.id === m.id) + 1}/${l.length}) · ${dataHora(m.recebida)} · ${m.tipo}\n${p.conteudo || m.texto || "(sem texto)"}${p.itens && p.itens.length ? "\nProposta: " + p.itens.map(i => i.nome + " " + C.brl(i.valor || 0)).join(", ") : ""}\n❓ ${pergunta}\n(responda, ou "pula" / "descarta")`;
 }
 
 let enviar = async () => null, atrasado = true;
@@ -144,6 +171,11 @@ async function processar(msg){
       const alvo = ctx.desfazer;
       if(alvo.mensagemId) await atualizar(alvo.mensagemId, { situacao: "desfeito" }).catch(() => {});
     }
+    if(acao.acao === "resposta_duvida" && ctx.aguardando && ctx.aguardando.revisao && r.mudou){
+      const prox = await proximaRevisao(ctx.aguardando.mensagemId, ctx);
+      if(prox) r.resposta += "\n\n" + prox;
+    }
+    if(r.mudou) agendarAgenda();
     log(r.situacao + ":", msg.id, (acao.acao || "desfazer"), r.resposta.split("\n")[0]);
     /* atrasado (PC estava desligado): lançamentos entram no relatório; perguntas e dúvidas são respondidas */
     if(atrasado && r.situacao === "lancado" && r.mudou){ relatorio.lidas++; relatorio.linhas.push(r.resposta.split("\n").filter(l => /^(✅|💰|🌱)/.test(l)).join("\n")); }
@@ -168,7 +200,7 @@ async function responder(msg, r, ctx, texto){
   const dia = C.hoje().iso, e = lerEstado();
   if(e.diaPendencias !== dia){
     const doc = (await lerDoc()).dados, venc = C.vencendo(doc, new Date()), n = (await contagem()).conferir;
-    const partes = [venc.length ? C.textoVencendo(venc) : "", ...V.tetosDoDia(doc, new Date()), n ? n + (n === 1 ? " item" : " itens") + " a conferir" : ""].filter(Boolean);
+    const partes = [venc.length ? C.textoVencendo(venc) : "", ...V.tetosDoDia(doc, new Date()), ...V.recorrentesDoDia(doc, new Date()), n ? n + (n === 1 ? " item" : " itens") + " a conferir" : ""].filter(Boolean);
     if(partes.length) corpo += "\n\n📌 Hoje: " + partes.join(" · ");
     const livre = !e.pergunta && !r.confirmar && r.situacao !== "conferir";
     const f = (livre ? C.fechamento(doc, new Date()) : null) || (livre ? V.perguntaDesafio(doc, new Date()) : null);
@@ -181,7 +213,24 @@ async function responder(msg, r, ctx, texto){
   mudarEstado(x => {
     if(r.situacao === "lancado" && r.mudou) x.confirmacoes = (x.confirmacoes || []).concat([{ id: enviada, ref: r.ref, entradas: r.aplicado || [], mensagemId: msg.id }]).slice(-30);
     if(r.situacao === "conferir") x.aguardando = { ref: ctx.ref, mensagemId: msg.id, perguntaId: enviada, pergunta: r.pergunta, conteudo: msg.texto || msg.tipo, itens: r.itens, quando: msg.quando.toISOString() };
+    if(ctx.novoAguardando) x.aguardando = { ...ctx.novoAguardando, perguntaId: enviada };
   });
+}
+
+/* ---------- Google Agenda ---------- */
+let agendaTimer = null, agendaRodando = false;
+function agendarAgenda(ms = 30000){ clearTimeout(agendaTimer); agendaTimer = setTimeout(sincronizarAgenda, ms); }
+async function sincronizarAgenda(){
+  if(agendaRodando) return agendarAgenda(60000);
+  agendaRodando = true;
+  try{
+    const doc = (await lerDoc()).dados, dif = G.diferenca(G.desejados(doc), lerEstado().agenda || {});
+    if(!dif.criar.length && !dif.apagar.length) return;
+    const r = await G.executarNoGoogle(dif);
+    mudarEstado(x => { x.agenda = x.agenda || {}; r.criados.forEach(c => { if(c.eventId) x.agenda[c.chave] = c.eventId; }); r.apagados.forEach(k => { delete x.agenda[k]; }); });
+    log("agenda:", r.criados.length, "criados,", r.apagados.length, "apagados");
+  }catch(e){ log("agenda erro:", e.message); }
+  finally{ agendaRodando = false; }
 }
 
 /* ---------- fila ---------- */
@@ -211,6 +260,8 @@ let pendentesRecebidas = false, leituraAnterior = null;
 async function fimDoAtraso(){
   if(!atrasado) return;
   atrasado = false;
+  agendarAgenda(5000);
+  setInterval(() => agendarAgenda(0), 2 * 3600e3);
   if(!relatorio.lidas) return;
   const n = relatorio.linhas.length, conf = (await contagem()).conferir;
   const txt = `${V.PREFIXO} voltei. Li ${relatorio.lidas} ${relatorio.lidas === 1 ? "mensagem" : "mensagens"} desde ${dataHora(leituraAnterior)}: lancei ${n}${conf ? ", " + conf + " para conferir" : ""}.` +

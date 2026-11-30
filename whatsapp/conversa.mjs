@@ -7,6 +7,7 @@ import * as X from "./caixas.mjs";
 const L = createRequire(import.meta.url)("../lancar.js");
 const T = createRequire(import.meta.url)("../tetos.js");
 const D = createRequire(import.meta.url)("../desafios.js");
+const A = createRequire(import.meta.url)("../analise.js");
 const idNovo = p => p + "-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 7);
 
 export const PREFIXO = "🤖 Assistente:";
@@ -21,6 +22,9 @@ const AJUDA = `O que dá para pedir:
 • Corrigir: "muda o almoço para 38", "era Transporte", "apaga o último", ou "desfaz"
 • Tetos: "teto de Despesas Pessoais 10%", "tetos", "tira o teto de Lazer"
 • Desafios: "desafio 30 dias sem delivery", "desafio academia 20 dias", "fui na academia hoje", "desafios"
+• Cenários: "se a renda cair para 5 mil a partir de janeiro, até quando a reserva aguenta?"
+• Nota: responda a uma confirmação com "obs: presente da festa"
+• "revisar": passa pelos itens de "A conferir" um por vez ("pula" vai para o próximo)
 • Regras: "regras", "esquece a regra do uber"
 • Perguntar: "quanto posso gastar?", "posso gastar 300?", "o que falta pagar?", "como está novembro?"
 • "status": como estou funcionando
@@ -34,10 +38,16 @@ export function atalho(texto, ctx){
     const num = t.match(/^(?:r\$\s*)?([\d.]+(?:,\d{1,2})?)$/);
     const resp = /^(sim|s|pode|ok|confirmo|isso|foi|fiz|feito|foi feito|fiz sim|foi sim)$/.test(t) ? "sim" : /^(nao|n|nem|cancela|nao fiz|nao foi|nao fui)$/.test(t) ? "nao" : num ? Number(num[1].replace(/\./g, "").replace(",", ".")) : null;
     if(resp !== null && ctx.pergunta.tipo === "sobra") return { acao: { acao: "sobra", resp } };
+    if((resp === "sim" || resp === "nao") && ctx.pergunta.tipo === "duplicata") return { acao: { acao: "duplicata", resp } };
     if((resp === "sim" || resp === "nao") && ctx.pergunta.tipo === "desafioDia") return { acao: { acao: "desafioDia", resp } };
     if(resp !== null && ctx.pergunta.tipo === "excluirDesafio") return resp === "sim" ? { acao: { acao: "desafio", desafio: { op: "excluir", id: ctx.pergunta.id } }, confirmado: true } : { resposta: "Ok, não excluí.", limparPergunta: true };
     if(resp !== null && ctx.pergunta.tipo === "excluirCx") return resp === "sim" ? { acao: { acao: "caixinha", caixa: { op: "excluir", cx: ctx.pergunta.cx } }, confirmado: true } : { resposta: "Ok, não excluí.", limparPergunta: true };
   }
+  const ob = String(texto || "").trim().match(/^obs\s*:\s*([\s\S]+)$/i);
+  if(ob) return { nota: ob[1].trim() };
+  if(/^(revisar|revisao|conferir|a conferir)$/.test(t)) return { revisar: true };
+  if(/^(pula|pular|proximo|proxima|depois)$/.test(t) && ctx.aguardando && ctx.aguardando.revisao) return { revisar: true, pular: true };
+  if(ctx.aguardando && /^(descarta|descartar|ignora|ignorar)$/.test(t)) return { descartar: true };
   if(/^regras$/.test(t)) return { resposta: (ctx.regras || []).length ? "Regras aprendidas:\n" + ctx.regras.map(r => `• ${r.palavra} → ${nomeCat(ctx.doc, r.cat)}`).join("\n") : "Ainda não aprendi nenhuma regra. Elas nascem quando você corrige a categoria de um lançamento." };
   const esq = t.match(/^(?:esquece|apaga|remove|tira) a regra d[oae]s?\s+(.+)$/);
   if(esq) return { esquecerRegra: palavraDe(esq[1]) };
@@ -115,6 +125,7 @@ export function alertasTetos(doc, itens){
   }
   return out;
 }
+export const recorrentesDoDia = (doc, agora) => { const m = C.mesAtual(doc, agora); return m ? A.recorrentesFaltando(doc, m).map(x => `🔁 ${x.nome} ainda não está em ${m.nome}`) : []; };
 export const tetosDoDia = (doc, agora) => { const m = C.mesAtual(doc, agora); return m ? T.situacao(doc, m).filter(x => x.faixa !== "ok").map(x => `${ROT[x.faixa]} ${x.nome} ${isFinite(x.uso) ? Math.round(x.uso * 100) + "%" : ""}`) : []; };
 
 /* lançamentos que o Claude pode apontar para mudar status/corrigir: mês atual e anterior + Gestão da Vida em aberto */
@@ -140,8 +151,9 @@ const TETO = { type: "object", required: ["op", "alvo", "pct"], properties: { op
 const DESAFIO = { type: "object", required: ["op", "id", "nome", "tipo", "alvo", "palavra", "meta", "inicio", "data"], properties: {
   op: { enum: ["", "criar", "editar", "marcar", "desmarcar", "encerrar", "reabrir", "excluir", "consultar"] }, id: { type: "string" }, nome: { type: "string" },
   tipo: { enum: ["", "sem", "marcar"] }, alvo: { type: "string" }, palavra: { type: "string" }, meta: { type: "integer" }, inicio: { type: "string" }, data: { type: "string" } } };
-export const ESQUEMA = JSON.stringify({ type: "object", required: ["acao", "itens", "alvos", "caixa", "teto", "desafio", "resposta", "certeza", "duvida", "conteudo"], properties: {
-  acao: { enum: ["lancar", "status", "corrigir", "caixinha", "teto", "desafio", "consulta", "resposta_duvida", "conversa"] }, caixa: CAIXA, teto: TETO, desafio: DESAFIO,
+const CENARIO = { type: "object", required: ["renda", "gasto", "inicio", "reserva"], properties: { renda: { type: "number" }, gasto: { type: "number" }, inicio: { type: "string" }, reserva: { type: "array", items: { type: "string" } } } };
+export const ESQUEMA = JSON.stringify({ type: "object", required: ["acao", "itens", "alvos", "caixa", "teto", "desafio", "cenario", "resposta", "certeza", "duvida", "conteudo"], properties: {
+  acao: { enum: ["lancar", "status", "corrigir", "caixinha", "teto", "desafio", "cenario", "consulta", "resposta_duvida", "conversa"] }, caixa: CAIXA, teto: TETO, desafio: DESAFIO, cenario: CENARIO,
   itens: { type: "array", items: ITEM },
   alvos: { type: "array", items: { type: "object", required: ["n", "novoStatus", "nome", "valor", "cat", "apagar"], properties: {
     n: { type: "integer" }, novoStatus: { type: "string" }, nome: { type: "string" }, valor: { type: "number" }, cat: { type: "string" }, apagar: { type: "boolean" } } } },
@@ -155,6 +167,7 @@ Escolha UMA ação:
 - "caixinha": criar, editar (nome, meta, prazo, saldo inicial, grupo), excluir, transferir entre caixinhas ou consultar uma caixinha → preencha "caixa". Guardar dinheiro numa caixinha ou tirar dela NÃO é "caixinha": é "lancar" (veja abaixo).
 - "teto": definir/mudar o teto de gasto (% da entrada do mês) de um grupo, categoria ou subcategoria ("teto de Despesas Pessoais 10%"), remover ("tira o teto de Lazer") ou mudar o aviso ("avisa com 70%") → "teto": op definir|remover|alerta, "alvo" = id EXATO do grupo (lista GRUPOS) ou da categoria/subcategoria (lista CATEGORIAS), "pct" = a porcentagem (em alerta, o % do aviso). Fora de "teto": op "", alvo "", pct 0.
 - "desafio": criar ("desafio 30 dias sem delivery" → tipo "sem", alvo = id da categoria/grupo e/ou palavra; "desafio academia 20 dias" → tipo "marcar"), marcar um dia cumprido ("fui na academia hoje" → op marcar, id do desafio, data AAAA-MM-DD), desmarcar, editar (nome, meta), encerrar, reabrir, excluir ou consultar → preencha "desafio". "meta" em dias (0 = sem meta; -1 = não mudar). "inicio" AAAA-MM-DD ("" = hoje). Fora de "desafio": op "" e vazios (meta 0).
+- "cenario": simulação "e se" de renda × reserva ("se a renda cair para 5 mil a partir de janeiro, até quando a reserva aguenta?") → "cenario": renda (por mês), gasto (por mês; 0 = usar a média dos últimos meses), inicio (nome do mês em português; "" = o próximo), reserva (ids das caixinhas; [] = todas). O código faz a conta. Fora de "cenario": renda 0, gasto 0, inicio "", reserva [].
 - "resposta_duvida": a mensagem responde à DÚVIDA PENDENTE (se houver) → "itens" finais completos do lançamento original, já corrigidos com a resposta.
 - "consulta": pergunta sobre os dados → responda em "resposta", curto (WhatsApp), usando SÓ os números dos DADOS (não recalcule nada que já esteja lá; some só o que for pedido). Se não der para responder com os dados, diga.
 - "conversa": cumprimento, agradecimento ou algo fora de finanças → "resposta" curta e cordial; nada muda.
@@ -247,6 +260,30 @@ export function executar(a, doc, ctx){
     const r = X.operar(doc, a.caixa, { mes, confirmado: !!ctx.confirmado, idNovo, guardar });
     return { ...r, resposta: r.resposta + (r.mudou ? "\n" + C.SITE : ""), situacao: "consulta", limparPergunta: !!ctx.confirmado };
   }
+  if(a.acao === "duplicata"){
+    const p = ctx.pergunta || {};
+    if(a.resp !== "sim") return { mudou: false, resposta: "Ok, não lancei de novo.", situacao: "ignorado", limparPergunta: true };
+    return { ...executar({ acao: "lancar", certeza: true, itens: p.itens || [] }, doc, { ...ctx, ref: p.ref, forcar: true, agora: p.quando ? new Date(p.quando) : ctx.agora }), limparPergunta: true };
+  }
+  if(a.acao === "nota"){
+    const alvo = ctx.alvoNota; let n = 0;
+    if(alvo) doc.meses.forEach(m => m.itens.forEach(it => { if(it.det && (it.det.ref === alvo.ref || it.det.obs === alvo.ref)){
+      if(it.det.obs === alvo.ref) it.det.ref = alvo.ref;   /* lançamento antigo: a referência sai das Observações */
+      it.det.obs = it.det.obs && it.det.obs !== alvo.ref ? it.det.obs + "\n" + a.texto : a.texto; n++; } }));
+    return n ? { mudou: true, resposta: `📝 Nota guardada em ${n === 1 ? "1 lançamento" : n + " lançamentos"}: "${a.texto}"\n${C.SITE}`, situacao: "consulta" }
+      : { mudou: false, resposta: "Não achei o lançamento para pôr a nota. Responda (citando) à confirmação dele com \"obs: …\".", situacao: "consulta" };
+  }
+  if(a.acao === "cenario"){
+    const o = a.cenario || {}, ids = (o.reserva || []).filter(id => (doc.caixinhas || []).some(c => c.id === id));
+    if(!(o.renda >= 0)) return { mudou: false, resposta: "❓ Qual seria a renda por mês?", situacao: "consulta" };
+    const r = A.simular(doc, { renda: o.renda, gasto: o.gasto, reservaIds: ids, inicio: L.nomeMes(o.inicio) }, ctx.agora);
+    const nomes = ids.length ? ids.map(id => doc.caixinhas.find(c => c.id === id).nome).join(", ") : "todas as caixinhas";
+    const base = `Renda ${C.brl(r.renda)}/mês · gasto ${C.brl(r.gasto)}/mês${o.gasto > 0 ? "" : " (média dos últimos meses)"} · reserva ${C.brl(r.reserva)} (${nomes})`;
+    const fim = r.deficit <= 0.005 ? `✅ Sobra ${C.brl(-r.deficit)}/mês: a reserva nem é usada.`
+      : r.meses < 1 ? `🔴 Falta ${C.brl(r.deficit)}/mês e a reserva não cobre nem 1 mês.`
+      : `⏳ Falta ${C.brl(r.deficit)}/mês: a reserva aguenta ${r.meses} ${r.meses === 1 ? "mês" : "meses"} a partir de ${r.inicio}, até ${r.ate}.`;
+    return { mudou: false, resposta: `🔮 Simulação (nada foi alterado)\n${base}\n${fim}\n${C.SITE}`, situacao: "consulta" };
+  }
   if(a.acao === "desafioDia"){
     const p = ctx.pergunta || {}, x = (doc.desafios || []).find(y => y.id === p.id);
     if(!x) return { mudou: false, resposta: "Esse desafio não existe mais.", situacao: "consulta", limparPergunta: true };
@@ -327,6 +364,12 @@ export function executar(a, doc, ctx){
       return { mudou: false, resposta: "❓ " + pergunta, situacao: "conferir", pergunta, itens, problemas: probl };
     }
     if(L.jaLancado(doc, ref)) return { mudou: false, resposta: "Isso já está lançado. ✅", situacao: "lancado", ref };
+    if(!ctx.forcar){
+      const dia = C.hoje(ctx.agora).iso, dup = itens.map(i => i.destino === "mes" && (i.parcelas || 1) === 1 && (() => { const m = C.mesPorNome(doc, i.mes);
+        return m && m.itens.find(x => x.det && x.det.data === (i.data || dia) && palavraDe(x.nome) === palavraDe(i.nome) && x.valor === Math.round(i.valor * 100) / 100); })()).find(Boolean);
+      if(dup) return { mudou: false, situacao: "consulta", confirmar: { tipo: "duplicata", ref, itens, quando: ctx.agora.toISOString() },
+        resposta: `Você já lançou ${dup.nome} ${C.brl(dup.valor)} ${dup.det.data === dia ? "hoje" : "em " + dup.det.data.slice(8, 10) + "/" + dup.det.data.slice(5, 7)}. É outro? (sim/não)` };
+    }
     const dia = C.hoje(a.acao === "resposta_duvida" && ctx.aguardando && ctx.aguardando.quando ? new Date(ctx.aguardando.quando) : ctx.agora).iso;
     const aplicado = L.lancar(doc, itens, ref, dia);
     return { mudou: true, resposta: confirmacao(doc, itens, ctx.agora), situacao: "lancado", aplicado, itens, ref };

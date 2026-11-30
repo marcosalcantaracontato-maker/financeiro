@@ -13,6 +13,7 @@ await ctx.route("**/rest/v1/**", async r => {
     if(m === "GET") return json(doc ? [{versao, dados: doc}] : []);
     const body = JSON.parse(r.request().postData()); doc = body.dados; versao++; return json([{versao}]);
   }
+  if(t === "regras" && m === "GET") return json([]);
   if(t === "regras"){ regrasGravadas.push(...JSON.parse(r.request().postData())); return r.fulfill({status: 201}); }
   if(t === "robo") return json([{ultima_leitura: "2026-11-29T21:00:00Z", detalhe: "conectado"}]);
   if(t === "mensagens"){
@@ -35,7 +36,7 @@ const sel = p.locator("#conferir section select");
 const [cat, st] = await p.evaluate(() => { const d = orcamentoApp.dados(); return [d.categorias.find(c => c.pai).id, d.status.find(s => s.nome === "Concluído").id]; });
 await sel.nth(2).selectOption(cat); await sel.nth(3).selectOption(st);
 await p.click("#conferir button:text('Aceitar')");
-await p.waitForFunction(() => !document.querySelector("#conferir section"));
+await p.waitForFunction(() => ![...document.querySelectorAll("#conferir section")].some(s => /Aceitar/.test(s.textContent)));
 assert.strictEqual(patches.at(-1).situacao, "aceito");
 assert.deepStrictEqual(regrasGravadas.map(x => x.palavra), ["farmacia sao joao"]);   // categoria escolhida ao aceitar vira regra
 const it = await p.evaluate(() => orcamentoApp.dados().meses.find(m => m.nome === "Novembro").itens[0]);

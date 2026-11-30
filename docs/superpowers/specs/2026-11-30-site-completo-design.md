@@ -12,18 +12,18 @@ orçamento** (funcionam offline, sincronizam e vão no "Salvar cópia (.json)").
 - A referência da mensagem do WhatsApp sai de "Observações" e vai para `det.ref` (guardado, não aparece). Observações
   ficam livres para notas. Data e referência não acendem a linha de detalhes.
 
-## 2. Tetos (a desenhar)
+## 2. Tetos (feito)
 Teto em **% da entrada do mês**, por grupo, categoria ou subcategoria ("Despesas Pessoais = 10%"); acompanhamento
 "perto de estourar" / "estourou". Criar, editar, excluir e acompanhar no site; comandos no grupo.
 
-## 3. Desafios (a desenhar)
+## 3. Desafios (feito)
 Coluna própria **à esquerda**, no mesmo formato da coluna de caixinhas à direita (abaixo do menu superior). Criar,
 editar, excluir, ver dias de cada um no site; comandos no grupo.
 
-## 4. Painel de acompanhamento (a desenhar)
+## 4. Painel de acompanhamento (feito)
 KPIs e comparações por dia, semana, mês e ano, por grupo/categoria/subcategoria; simples e visual.
 
-## 5. Extras do robô (combinado)
+## 5. Extras do robô (feito)
 Duplicata, recorrente esquecido, nota no lançamento ("obs: …"), revisão em bloco ("revisar"), cenários (simulação de
 renda × reserva), Google Agenda (contas a pagar viram eventos com lembrete; somem quando pagas). Regras aprendidas
 ganham tela no site.

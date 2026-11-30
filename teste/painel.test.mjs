@@ -40,3 +40,13 @@ await p.screenshot({path: process.env.TEMP + "/painel-cel.png"});
 assert.deepStrictEqual(erros, []);
 console.log("painel: ok");
 await b.close();
+// simulação no painel (projeto 5)
+{
+  const b2 = await chromium.launch({executablePath: process.env.LOCALAPPDATA + "/ms-playwright/chromium-1223/chrome-win64/chrome.exe"});
+  const q = await b2.newPage(); const er = []; q.on("pageerror", e => er.push(e.message));
+  await q.goto(pathToFileURL("index.html").href); await q.evaluate(() => { document.getElementById("login").style.display = "none"; });
+  await q.click("#fPainel"); await q.waitForSelector("#painel section");
+  await q.fill("#painel input[aria-label='Renda por mês']", "3000"); await q.fill("#painel input[aria-label='Gasto por mês']", "1000");
+  assert(/Sobra R\$\s?2\.000\/mês/.test(await q.textContent("#painel")));
+  assert.deepStrictEqual(er, []); await b2.close(); console.log("painel simulação: ok");
+}

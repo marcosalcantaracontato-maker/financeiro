@@ -146,12 +146,44 @@
     fundo.addEventListener("click", function(e){ if(e.target === fundo) sair(); });
     document.addEventListener("keydown", esc);
     document.body.append(fundo);
+    caixa.append(regrasSecao());
     nv.api("mensagens?situacao=in.(conferir,erro)&order=recebida&select=id,recebida,tipo,texto,situacao,proposta,detalhe").then(function(ms){
       lista.textContent = "";
       if(!ms.length){ lista.append(h("p", {textContent:"Nada para conferir."})); return; }
       var d = app.dados();
       ms.forEach(function(m){ lista.append(cartao(m, d)); });
     }, function(e){ lista.textContent = "Não consegui carregar (" + e.message + "). Precisa de internet."; });
+  }
+
+  /* ---------- regras aprendidas (palavra do lançamento → categoria), as mesmas que o robô usa ---------- */
+  function palavraLimpa(n){ return String(n || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim(); }
+  function regrasSecao(){
+    var corpo = h("div", {textContent:"Carregando…"});
+    var sec = h("section", {style:"margin-top:16px;padding-top:12px;border-top:2px solid var(--tinta)"}, [h("h3", {textContent:"Regras aprendidas", style:"margin:0 0 4px;font-size:17px"}),
+      h("p", {style:"margin:0 0 8px;font-size:14px;color:var(--tinta2)", textContent:"Quando o nome do lançamento é a palavra, o robô usa a categoria sem perguntar (ex.: “uber 18”). Nascem quando você corrige uma categoria."}), corpo]);
+    function carregar(){
+      nv.api("regras?select=palavra,cat&order=palavra").then(function(l){
+        var d = app.dados(); corpo.textContent = "";
+        if(!l.length) corpo.append(h("p", {style:"color:var(--tinta2)", textContent:"Nenhuma regra ainda."}));
+        l.forEach(function(r){
+          var sel = seletor(opcoesCategorias(d), r.cat); sel.style.flex = "2 1 200px";
+          sel.addEventListener("change", function(){ if(sel.value) nv.api("regras?palavra=eq." + encodeURIComponent(r.palavra), {method:"PATCH", body:JSON.stringify({cat:sel.value})}).then(carregar); });
+          var x = h("button", {type:"button", textContent:"×", title:"Esquecer esta regra", style:"font:inherit;border:0;background:none;color:var(--drena);font-size:20px;cursor:pointer"});
+          x.addEventListener("click", function(){ if(confirm("Esquecer a regra “" + r.palavra + "”?")) nv.api("regras?palavra=eq." + encodeURIComponent(r.palavra), {method:"DELETE"}).then(carregar); });
+          corpo.append(h("div", {style:"display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:6px 0;border-top:1px dashed var(--fio)"}, [h("strong", {textContent:r.palavra, style:"flex:1 1 120px"}), sel, x]));
+        });
+        var p = h("input", {placeholder:"palavra (ex.: uber)", "data-frase":"1", style:CAMPO + ";flex:1 1 120px"}), c = seletor(opcoesCategorias(d), ""); c.style.flex = "2 1 200px";
+        var b = h("button", {type:"button", textContent:"Adicionar regra", style:"font:inherit;padding:6px 12px;border:1px solid var(--fio-ctl);border-radius:6px;background:none;cursor:pointer"});
+        b.addEventListener("click", function(){
+          var pal = palavraLimpa(p.value);
+          if(!pal || !c.value) return alert("Escreva a palavra e escolha a categoria.");
+          nv.api("regras", {method:"POST", headers:{Prefer:"resolution=merge-duplicates"}, body:JSON.stringify([{palavra:pal, cat:c.value}])}).then(carregar);
+        });
+        corpo.append(h("div", {style:"display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding-top:8px"}, [p, c, b]));
+      }, function(e){ corpo.textContent = "Não consegui carregar as regras (" + e.message + ")."; });
+    }
+    carregar();
+    return sec;
   }
 
   nv.aoEntrar = atualizar;

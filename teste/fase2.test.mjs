@@ -154,3 +154,40 @@ console.log("fase2 desafios: ok");
   assert(!d9.desafios[0].nao && d9.desafios[0].dias.includes("2026-12-10"));
 }
 console.log("fase2 desafio-dia: ok");
+
+// 10. projeto 5: duplicata, nota, cenário, recorrentes esquecidos, agenda (diferença)
+{
+  const d0 = novo(), q = new Date("2026-11-29T15:00:00-03:00"), c0 = (o = {}) => ({...ctx(d0, q), ...o});
+  const merc = it({nome:"Mercado", valor:42.9});
+  V.executar({acao:"lancar", certeza:true, itens:[merc]}, d0, c0({ref:"R-a"}));
+  let r0 = V.executar({acao:"lancar", certeza:true, itens:[merc]}, d0, c0({ref:"R-b"}));
+  assert(!r0.mudou && r0.confirmar.tipo === "duplicata" && /Você já lançou Mercado R\$ 42,90 hoje\. É outro\?/.test(r0.resposta), r0.resposta);
+  const sim = V.atalho("sim", {doc:d0, agora:q, pergunta:r0.confirmar});
+  r0 = V.executar(sim.acao, d0, c0({pergunta:r0.confirmar}));
+  assert(r0.mudou && r0.limparPergunta && d0.meses[0].itens.filter(i => i.nome === "Mercado").length === 2);
+  assert.strictEqual(V.executar({acao:"duplicata", resp:"nao"}, d0, c0({pergunta:{itens:[merc], ref:"R-c"}})).situacao, "ignorado");
+  // nota: "obs:" vai para as Observações dos lançamentos daquela mensagem
+  assert.deepStrictEqual(V.atalho("obs: presente da festa", c0()), {nota:"presente da festa"});
+  r0 = V.executar({acao:"nota", texto:"presente da festa"}, d0, c0({alvoNota:{ref:"R-a"}}));
+  assert(r0.mudou && d0.meses[0].itens.find(i => i.det && i.det.ref === "R-a").det.obs === "presente da festa");
+  // cenário: renda 500, gasto médio dos meses anteriores, reserva das caixinhas
+  const dc = novo(); dc.meses.unshift({id:"m0", nome:"Outubro", tipo:"real", entrada:0, entradas:[], itens:[{nome:"X", valor:1000, cat:"k", status:"c"}]});
+  r0 = V.executar({acao:"cenario", cenario:{renda:500, gasto:0, inicio:"Janeiro", reserva:[]}}, dc, {...ctx(dc, q)});
+  assert(/gasto R\$ 1\.000,00\/mês \(média dos últimos meses\)/.test(r0.resposta) && /reserva R\$ 100,00/.test(r0.resposta) && /reserva não cobre nem 1 mês/.test(r0.resposta), r0.resposta);
+  r0 = V.executar({acao:"cenario", cenario:{renda:900, gasto:0, inicio:"Janeiro", reserva:[]}}, dc, {...ctx(dc, q)});
+  assert(/aguenta 1 mês a partir de Janeiro, até Janeiro/.test(r0.resposta), r0.resposta);
+  // recorrentes esquecidos: Internet (mensal) de Novembro não está em Dezembro
+  const dr = novo(); dr.meses.push({id:"m2", nome:"Dezembro", tipo:"real", entrada:0, entradas:[], itens:[]});
+  assert.deepStrictEqual(V.recorrentesDoDia(dr, new Date("2026-12-02T12:00:00-03:00")), ["🔁 Internet ainda não está em Dezembro"]);
+  // agenda: contas a pagar com vencimento viram eventos; paga → sai
+  const G = await import("../whatsapp/agenda.mjs");
+  const da = novo(); da.meses[0].itens.unshift({nome:"Luz", valor:187.4, cat:"k", status:"p", det:{venc:"2026-12-05"}});
+  const des = G.desejados(da, q);
+  assert.deepStrictEqual(Object.values(des), [{data:"2026-12-05", titulo:"💸 Luz R$ 187,40"}]);
+  let dif = G.diferenca(des, {});
+  assert.strictEqual(dif.criar.length, 1);
+  da.meses[0].itens[0].status = "c";
+  dif = G.diferenca(G.desejados(da, q), {[Object.keys(des)[0]]: "ev1"});
+  assert.deepStrictEqual(dif, {criar:[], apagar:[{chave:Object.keys(des)[0], eventId:"ev1"}]});
+}
+console.log("fase2 projeto5: ok");

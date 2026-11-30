@@ -243,7 +243,32 @@
       var l = doc.desafios.filter(function(x){ return !x.fim; }).map(function(x){ var s = desafiosCalc.situacao(doc, x); return (s.concluido ? "🏆 " : "🔥 ") + x.nome + " " + (x.tipo === "sem" ? s.atual : s.total) + "d"; });
       if(l.length) partes.push(h("div", {}, [h("strong", {textContent:"Desafios: "}), l.join(" · ")]));
     }
+    if(window.analise && p.mes){
+      var falta = analise.recorrentesFaltando(doc, p.mes);
+      if(falta.length) partes.push(h("div", {}, [h("strong", {textContent:"Recorrentes ainda não lançados: "}), falta.map(function(x){ return "🔁 " + x.nome + " " + brl0(x.valor); }).join(" · ")]));
+    }
     return partes.length ? secao("Acompanhamento", partes) : null;
+  }
+  /* simulação "e se": renda por mês × gasto (média dos últimos meses ou outro) × reserva das caixinhas */
+  function simulacao(){
+    if(!window.analise) return null;
+    var CAMPO = "font:inherit;font-size:15px;padding:6px;border:1px solid var(--fio-ctl);border-radius:4px;background:var(--papel);width:120px";
+    var media = analise.mediaGasto(doc, 3), renda = h("input", {type:"number", min:"0", step:"100", placeholder:"renda/mês", style:CAMPO, "aria-label":"Renda por mês"});
+    var gasto = h("input", {type:"number", min:"0", step:"100", value:String(Math.round(media)), style:CAMPO, "aria-label":"Gasto por mês"});
+    var ini = h("select", {style:CAMPO + ";width:auto", "aria-label":"A partir de"}, MESES.map(function(m){ return h("option", {value:m, textContent:m}); }));
+    ini.value = MESES[(new Date().getMonth() + 1) % 12];
+    var saida = h("p", {style:"margin:8px 0 0", "aria-live":"polite"});
+    function calc(){
+      if(renda.value === ""){ saida.textContent = "Escreva a renda para simular."; return; }
+      var r = analise.simular(doc, {renda:Number(renda.value), gasto:Number(gasto.value) || 0, inicio:ini.value});
+      saida.textContent = "Reserva nas caixinhas: " + brl0(r.reserva) + ". " + (r.deficit <= 0.005 ? "✅ Sobra " + brl0(-r.deficit) + "/mês: a reserva nem é usada."
+        : r.meses < 1 ? "🔴 Falta " + brl0(r.deficit) + "/mês e a reserva não cobre nem 1 mês."
+        : "⏳ Falta " + brl0(r.deficit) + "/mês: a reserva aguenta " + r.meses + (r.meses === 1 ? " mês" : " meses") + " a partir de " + r.inicio + ", até " + r.ate + ".");
+    }
+    [renda, gasto, ini].forEach(function(e){ e.addEventListener("input", calc); });
+    calc();
+    return secao("Simular · e se a renda mudar?", [h("div", {style:"display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:14px"}, ["Renda", renda, "Gasto", gasto, "a partir de", ini]),
+      h("p", {style:"margin:4px 0 0;font-size:13px;color:var(--tinta2)", textContent:"Gasto sugerido: média dos últimos 3 meses (" + brl0(media) + "). Nada é alterado."}), saida]);
   }
 
   var raiz = null;
@@ -288,7 +313,7 @@
         : [h("p", {style:"color:var(--tinta2)", textContent:"Nada lançado neste dia."})]));
     } else { var ev = evolucao(p); if(ev) grade.append(ev); }
     corpo.append(grade);
-    [mudancas(p), rodape(p)].forEach(function(x){ if(x){ x.style.marginTop = "10px"; corpo.append(x); } });
+    [mudancas(p), rodape(p), simulacao()].forEach(function(x){ if(x){ x.style.marginTop = "10px"; corpo.append(x); } });
     if(p.semData) corpo.append(h("p", {style:"font-size:13px;color:var(--tinta2);margin:10px 0 0", textContent:p.semData + " lançamento(s) deste mês não têm data: contam no mês, mas não na evolução por dia."}));
   }
   function andar(sentido){
