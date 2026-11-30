@@ -44,7 +44,9 @@
     return p;
   }
 
+  /* devolve as entradas lançadas ([{mes, nome, valor}]), para o desfazer */
   function lancar(doc, itens, ref){
+    var aplicado = [];
     itens.forEach(function(it){
       var det = {obs: ref};
       if(it.descricao && String(it.descricao).trim()) det.descricao = String(it.descricao).trim();
@@ -64,6 +66,7 @@
         var i0 = m.entradas.findIndex(function(x){ return !Number(x.valor) && !x.cx && !x.auto; });
         if(i0 >= 0) m.entradas[i0] = e; else m.entradas.push(e);
         m.entrada = m.entradas.reduce(function(s, x){ return s + (Number(x.valor) || 0); }, 0);
+        aplicado.push({mes:m.id, nome:e.nome, valor:e.valor});
         return;
       }
       det.natureza = "despesa";
@@ -72,11 +75,33 @@
       while(k > 0 && vazio(m.itens[k - 1])) k--;   /* entra antes das linhas em branco do fim */
       m.itens.splice(k, 0, novo);
     });
-    return doc;
+    return aplicado;
+  }
+  /* tira o que a mensagem "ref" lançou: itens e vida pela ref em det.obs; entradas (que não guardam ref) pela
+     lista [{mes:id, nome, valor}] registrada quando foram lançadas. Devolve quantos saíram. */
+  function desfazer(doc, ref, entradas){
+    var n = 0;
+    function tem(x){ return x && x.det && x.det.obs === ref; }
+    doc.meses.forEach(function(m){
+      var antes = m.itens.length;
+      m.itens = m.itens.filter(function(it){ return !tem(it); });
+      n += antes - m.itens.length;
+      if(!m.itens.length) m.itens.push({nome:"", valor:0, cat:null, status:null});
+    });
+    if(doc.vida){ var a = doc.vida.length; doc.vida = doc.vida.filter(function(v){ return !tem(v); }); n += a - doc.vida.length; }
+    (entradas || []).forEach(function(e){
+      var m = doc.meses.find(function(x){ return x.id === e.mes; }); if(!m) return;
+      var k = m.entradas.findIndex(function(x){ return x.nome === e.nome && x.valor === e.valor && !x.cx && !x.auto; });
+      if(k < 0) return;
+      m.entradas.splice(k, 1); n++;
+      if(!m.entradas.length) m.entradas.push({nome:"Entrada", valor:0});
+      m.entrada = m.entradas.reduce(function(s, x){ return s + (Number(x.valor) || 0); }, 0);
+    });
+    return n;
   }
   function jaLancado(doc, ref){ return JSON.stringify(doc).indexOf(JSON.stringify(ref).slice(1, -1)) >= 0; }
 
-  var api = {lancar:lancar, problemas:problemas, jaLancado:jaLancado, nomeMes:nomeMes, MESES:MESES, NATUREZAS:NATUREZAS};
+  var api = {lancar:lancar, desfazer:desfazer, problemas:problemas, jaLancado:jaLancado, vazio:vazio, nomeMes:nomeMes, MESES:MESES, NATUREZAS:NATUREZAS};
   if(typeof module === "object" && module.exports) module.exports = api;
   else raiz.lancamentos = api;
 })(this);

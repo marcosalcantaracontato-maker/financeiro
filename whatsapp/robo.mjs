@@ -1,19 +1,19 @@
-// Robô do WhatsApp do orçamento: conecta como mais um aparelho do seu número (sessão própria em ./sessao),
-// lê o grupo do convite em WHATSAPP_CONVITE e lança cada mensagem (texto, foto, áudio) no banco do site.
-// Cada mensagem vira uma linha em "mensagens" (o id dela é a chave): nunca lança a mesma duas vezes.
+// Assistente do WhatsApp do orçamento: conecta como mais um aparelho do seu número (sessão própria em ./sessao),
+// lê o grupo do convite em WHATSAPP_CONVITE e conversa por lá: lança, confirma, corrige, muda status, pergunta
+// dúvidas e responde consultas sobre os dados do site (whatsapp/conversa.mjs decide; este arquivo é o WhatsApp).
+// Cada mensagem vira uma linha em "mensagens" (o id dela é a chave): nunca é tratada duas vezes.
 import makeWASocket, { useMultiFileAuthState, DisconnectReason, downloadMediaMessage, fetchLatestBaileysVersion, Browsers, getContentType } from "@whiskeysockets/baileys";
 import QRCode from "qrcode";
 import pino from "pino";
 import { readFileSync, writeFileSync, existsSync, mkdirSync, appendFileSync } from "fs";
 import { execFile, exec } from "child_process";
 import { createServer } from "net";
-import { createRequire } from "module";
 import { fileURLToPath } from "url";
 import path from "path";
+import * as V from "./conversa.mjs";
+import * as C from "./contas.mjs";
 
 const AQUI = path.dirname(fileURLToPath(import.meta.url));
-const require_ = createRequire(import.meta.url);
-const lancamentos = require_("../lancar.js");
 const env = Object.fromEntries(readFileSync(path.join(AQUI, "../.env"), "utf8").split(/\r?\n/).filter(Boolean).map(l => l.split(/=(.*)/s).slice(0, 2)));
 const SB = env.SUPABASE_URL, SR = env.SUPABASE_SERVICE_ROLE, CONVITE = env.WHATSAPP_CONVITE;
 const MIDIA = path.join(AQUI, "midia"), ESTADO = path.join(AQUI, "estado.json");
@@ -22,6 +22,8 @@ mkdirSync(MIDIA, { recursive: true });
 function log(...a){ const l = new Date().toLocaleString("pt-BR") + " " + a.join(" "); console.log(l); appendFileSync(path.join(AQUI, "robo.log"), l + "\n"); }
 const lerEstado = () => existsSync(ESTADO) ? JSON.parse(readFileSync(ESTADO, "utf8")) : {};
 const gravarEstado = e => writeFileSync(ESTADO, JSON.stringify(e, null, 2));
+const mudarEstado = fn => { const e = lerEstado(); fn(e); gravarEstado(e); return e; };
+const dataHora = iso => iso ? new Date(iso).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }).replace(",", "") : "—";
 
 /* ---------- banco ---------- */
 async function db(caminho, opc = {}){
@@ -30,66 +32,31 @@ async function db(caminho, opc = {}){
   const t = await r.text();
   return t ? JSON.parse(t) : null;
 }
-/* muda o documento do orçamento com gravação condicional à versão (não atropela o que o site gravou) */
+const lerDoc = async () => { const [row] = await db("orcamento?id=eq.principal&select=versao,dados"); if(!row) throw new Error("o site ainda não criou os dados no banco (entre no site uma vez)"); return row; };
+/* roda fn sobre o documento e grava só se ela disser que mudou, condicionado à versão (não atropela o site) */
 async function mudarDoc(fn){
   for(let i = 0; i < 8; i++){
-    const [row] = await db("orcamento?id=eq.principal&select=versao,dados");
-    if(!row) throw new Error("o site ainda não criou os dados no banco (entre no site uma vez)");
-    const r = fn(row.dados);
-    if(r === false) return false;
+    const row = await lerDoc(), r = fn(row.dados);
+    if(!r.mudou) return r;
     const l = await db("orcamento?id=eq.principal&versao=eq." + row.versao, { method: "PATCH", headers: { Prefer: "return=representation" }, body: JSON.stringify({ dados: row.dados }) });
-    if(l.length) return true;
-    await new Promise(r => setTimeout(r, 300 * (i + 1)));
+    if(l.length) return r;
+    await new Promise(res => setTimeout(res, 300 * (i + 1)));
   }
   throw new Error("não consegui gravar: o documento mudou muitas vezes seguidas");
 }
 const marcarRobo = detalhe => db("robo", { method: "POST", headers: { Prefer: "resolution=merge-duplicates" }, body: JSON.stringify({ id: "whatsapp", ultima_leitura: new Date().toISOString(), detalhe }) }).catch(e => log("robo:", e.message));
 const atualizar = (id, campos) => db("mensagens?id=eq." + encodeURIComponent(id), { method: "PATCH", body: JSON.stringify({ ...campos, atualizado: new Date().toISOString() }) });
-
-/* ---------- Claude ---------- */
-const ESQUEMA = JSON.stringify({ type: "object", required: ["itens", "certeza", "duvida", "conteudo"], properties: {
-  itens: { type: "array", items: { type: "object", required: ["destino", "nome", "valor", "mes", "cat", "status", "venc", "natureza", "descricao"], properties: {
-    destino: { enum: ["mes", "entrada", "vida"] }, nome: { type: "string" }, valor: { type: "number" }, mes: { type: "string" }, cat: { type: "string" },
-    status: { type: "string" }, venc: { type: "string" }, natureza: { type: "string" }, descricao: { type: "string" } } } },
-  certeza: { type: "boolean" }, duvida: { type: "string" }, conteudo: { type: "string" } } });
-
-function contexto(doc){
-  const cat = id => doc.categorias.find(c => c.id === id), gr = id => doc.grupos.find(g => g.id === id);
-  const caminho = c => { const p = c.pai ? cat(c.pai) : null, g = gr((p || c).grupo); return [g && g.nome, p && p.nome, c.nome].filter(Boolean).join(" › "); };
-  return {
-    categorias: doc.categorias.map(c => c.id + " | " + caminho(c)).join("\n"),
-    status: doc.status.map(s => s.id + " | " + s.nome + " | " + ({ pago: "já pago/feito", conta: "a pagar/em aberto", fora: "cancelado, fora da conta", adiado: "adiado" }[s.modo] || s.modo)).join("\n"),
-    meses: doc.meses.filter(m => m.tipo !== "cenario").map(m => m.nome).join(", ")
-  };
+async function contagem(){
+  const [r] = await db("robo?select=ultima_leitura");
+  const ms = await db("mensagens?select=situacao");
+  return { ultima: dataHora(r && r.ultima_leitura), lancados: ms.filter(m => ["lancado", "aceito"].includes(m.situacao)).length, conferir: ms.filter(m => ["conferir", "erro"].includes(m.situacao)).length };
 }
-const SISTEMA = `Você lança gastos no orçamento pessoal do Marcos a partir de mensagens que ele manda num grupo do WhatsApp (texto, foto de comprovante/nota/print ou áudio transcrito).
-Regras:
-- Gasto, conta, compra, pagamento → destino "mes". "mes" é o nome do mês em português (ex.: "Novembro") em que o gasto aconteceu/vence; se a mensagem não disser, use o mês da data da mensagem.
-- Dinheiro que ENTRA (salário, recebimento, venda, "faça uma entrada") → destino "entrada", com "mes"; cat "" e status "" (entrada não tem).
-- Sonho, projeto, objetivo, obrigação ou tarefa que NÃO é um gasto feito → destino "vida", com natureza: objetivo | projeto | obrigacao | atividade | despesa. valor = custo estimado se houver, senão 0. "mes" = "".
-- "cat": o id EXATO de uma linha da lista de categorias; prefira a subcategoria mais específica (3 níveis).
-- "status": o id EXATO de um status. Já pago/feito → o de "já pago/feito". A pagar/vai pagar/em aberto → "a pagar/em aberto".
-  Gasto relatado ou comprovante sem dizer se foi pago → considere já pago; isso sozinho NÃO é motivo de dúvida.
-- "venc": data AAAA-MM-DD de vencimento se for conta a pagar com data; senão "". "descricao": detalhe útil curto (estabelecimento, forma de pagamento) ou "".
-- Uma nota fiscal ou comprovante = um lançamento com o valor total e o nome do estabelecimento/serviço. Vários gastos diferentes na mesma mensagem = vários itens.
-- Mensagem sem lançamento (conversa, "ok", teste) → itens [] e certeza true.
-- certeza = false quando houver qualquer dúvida real: valor ilegível ou ausente, categoria ambígua, não dá pra saber se já foi pago, imagem que não é comprovante. Explique em "duvida" (curto). Se certeza true, duvida "".
-- "conteudo": uma frase dizendo o que a mensagem diz/mostra (para o Marcos conferir depois).`;
 
-function classificar(msg, doc, arquivo){
-  const c = contexto(doc);
-  const prompt = `Data da mensagem: ${msg.quando.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })}.
-Meses que já existem no orçamento: ${c.meses}.
-${arquivo ? `A mensagem tem um anexo: leia o arquivo "${path.basename(arquivo)}" (está na pasta atual) com a ferramenta Read.\n` : ""}Conteúdo da mensagem (${msg.tipo}): ${msg.texto || "(sem texto)"}
-
-STATUS (id | nome | significado):
-${c.status}
-
-CATEGORIAS (id | caminho):
-${c.categorias}`;
+/* ---------- Claude (pela assinatura: login claude.ai do Claude Code) e transcrição local ---------- */
+function claude(prompt){
   return new Promise((ok, erro) => {
     const p = execFile("claude", ["-p", "--model", "sonnet", "--setting-sources", "", "--strict-mcp-config", "--disable-slash-commands", "--no-session-persistence",
-      "--tools", "Read", "--allowedTools", "Read", "--system-prompt", SISTEMA, "--json-schema", ESQUEMA, "--output-format", "json"],
+      "--tools", "Read", "--allowedTools", "Read", "--system-prompt", V.SISTEMA, "--json-schema", V.ESQUEMA, "--output-format", "json"],
       { cwd: MIDIA, maxBuffer: 1 << 24, timeout: 300000 }, (e, out) => {
         if(e) return erro(new Error("claude: " + e.message.slice(0, 300)));
         try{ const d = JSON.parse(out); if(d.is_error || !d.structured_output) throw new Error(String(d.result).slice(0, 300)); ok(d.structured_output); }
@@ -108,18 +75,40 @@ function ler(m){
   const tipos = { conversation: "texto", extendedTextMessage: "texto", imageMessage: "foto", audioMessage: "áudio", documentMessage: "documento", documentWithCaptionMessage: "documento" };
   if(!tipos[c]) return null;
   const texto = c === "conversation" ? m.message.conversation : (x.text || x.caption || (x.message && x.message.documentMessage && x.message.documentMessage.caption) || "");
-  return { id: m.key.id, tipo: tipos[c], texto: texto || "", quando: new Date(Number(m.messageTimestamp) * 1000), bruto: m };
+  return { id: m.key.id, tipo: tipos[c], texto: texto || "", quando: new Date(Number(m.messageTimestamp) * 1000), citado: (x.contextInfo && x.contextInfo.stanzaId) || null, bruto: m };
+}
+const refDe = msg => `WhatsApp ${msg.quando.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" }).slice(0, 5)} ${msg.quando.toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" })} · ref ${msg.id}`;
+
+/* entende a mensagem e devolve {acao, ctx} (sem gravar nada) */
+async function entender(msg, doc, texto, arquivo){
+  const e = lerEstado(), agora = msg.quando;
+  const ctx = { agora, ref: refDe(msg), linhas: V.linhas(doc, agora), memoria: e.memoria || [], arquivo: arquivo && path.basename(arquivo) };
+  /* a dúvida pendente vale se a mensagem cita a pergunta ou veio até 24 h depois, e se ainda está "a conferir" */
+  const ag = e.aguardando;
+  if(ag && (msg.citado === ag.perguntaId || agora - new Date(ag.quando) < 864e5)){
+    const [r] = await db("mensagens?id=eq." + encodeURIComponent(ag.mensagemId) + "&select=situacao");
+    if(r && r.situacao === "conferir") ctx.aguardando = ag;
+  }
+  if(msg.tipo === "texto"){
+    const at = V.atalho(texto, { doc, agora, robo: await contagem() });
+    if(at && at.resposta) return { acao: { acao: "consulta", resposta: at.resposta }, ctx };
+    if(at && at.desfazer){
+      const alvo = (e.confirmacoes || []).find(x => x.id === msg.citado) || e.ultimoLancamento;
+      if(alvo) ctx.desfazer = alvo;
+      return { acao: { desfazer: true }, ctx };
+    }
+  }
+  return { acao: await claude(V.prompt({ ...msg, texto }, doc, ctx)), ctx };
 }
 
+let enviar = async () => null, atrasado = true;
+const relatorio = { lidas: 0, linhas: [] };
 async function processar(msg){
-  const ref = `WhatsApp ${msg.quando.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" }).slice(0, 5)} ${msg.quando.toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" })} · ref ${msg.id}`;
   const novo = await db("mensagens", { method: "POST", headers: { Prefer: "resolution=ignore-duplicates,return=representation" },
     body: JSON.stringify({ id: msg.id, recebida: msg.quando.toISOString(), tipo: msg.tipo, texto: msg.texto, situacao: "processando" }) });
   if(!novo.length){
     const [r] = await db("mensagens?id=eq." + encodeURIComponent(msg.id) + "&select=situacao");
-    if(r.situacao !== "processando" && r.situacao !== "erro") return;   /* já tratada */
-    const [doc] = await db("orcamento?id=eq.principal&select=dados");
-    if(doc && lancamentos.jaLancado(doc.dados, ref)){ await atualizar(msg.id, { situacao: "lancado" }); return; }   /* caiu depois de lançar */
+    if(r.situacao !== "processando" && r.situacao !== "erro") return;   /* já tratada; se caiu no meio, executar() vê a ref e não duplica */
   }
   try{
     let arquivo = null, texto = msg.texto;
@@ -131,20 +120,52 @@ async function processar(msg){
       writeFileSync(arquivo, buf);
       if(msg.tipo === "áudio"){ texto = await transcrever(arquivo); arquivo = null; await atualizar(msg.id, { texto }); }
     }
-    const [row] = await db("orcamento?id=eq.principal&select=dados");
-    const r = await classificar({ ...msg, texto }, row.dados, arquivo);
-    const itens = r.itens.map(i => ({ ...i, mes: i.destino !== "vida" ? (lancamentos.nomeMes(i.mes) || i.mes) : "" }));
-    const probl = itens.flatMap(i => lancamentos.problemas(row.dados, i).map(p => i.nome + ": " + p));
-    const proposta = { itens, conteudo: r.conteudo, duvida: [r.duvida, ...probl].filter(Boolean).join("; "), ref };
-    if(!itens.length && r.certeza){ await atualizar(msg.id, { situacao: "ignorado", proposta }); log("ignorada:", msg.id, r.conteudo); return; }
-    if(!r.certeza || probl.length || !itens.length){ await atualizar(msg.id, { situacao: "conferir", proposta }); log("a conferir:", msg.id, proposta.duvida); return; }
-    await mudarDoc(d => lancamentos.jaLancado(d, ref) ? false : lancamentos.lancar(d, itens, ref));
-    await atualizar(msg.id, { situacao: "lancado", proposta });
-    log("lançada:", msg.id, itens.map(i => i.nome + " " + i.valor).join(", "));
+    const { acao, ctx } = await entender(msg, (await lerDoc()).dados, texto, arquivo);
+    const r = await mudarDoc(d => V.executar(acao, d, ctx));
+    const proposta = { itens: r.itens || acao.itens || [], conteudo: acao.conteudo || "", duvida: r.pergunta || "", ref: r.ref || ctx.ref, aplicado: r.aplicado || [] };
+    if(acao.acao === "resposta_duvida" && ctx.aguardando && r.mudou){
+      await atualizar(ctx.aguardando.mensagemId, { situacao: "lancado", proposta });
+      await atualizar(msg.id, { situacao: "resposta" });
+    } else await atualizar(msg.id, { situacao: r.situacao, proposta });
+    if(r.desfeito){
+      const alvo = ctx.desfazer;
+      if(alvo.mensagemId) await atualizar(alvo.mensagemId, { situacao: "desfeito" }).catch(() => {});
+    }
+    log(r.situacao + ":", msg.id, (acao.acao || "desfazer"), r.resposta.split("\n")[0]);
+    /* atrasado (PC estava desligado): lançamentos entram no relatório; perguntas e dúvidas são respondidas */
+    if(atrasado && r.situacao === "lancado" && r.mudou){ relatorio.lidas++; relatorio.linhas.push(r.resposta.split("\n").filter(l => /^(✅|💰|🌱)/.test(l)).join("\n")); }
+    else { if(atrasado) relatorio.lidas++; if(r.resposta) await responder(msg, r, ctx, texto); }
+    if(!r.resposta || (atrasado && r.situacao === "lancado")) lembrar(texto, r.resposta);
+    if(r.situacao === "lancado" && r.mudou) mudarEstado(e => { e.ultimoLancamento = { ref: r.ref, entradas: r.aplicado || [], mensagemId: acao.acao === "resposta_duvida" && ctx.aguardando ? ctx.aguardando.mensagemId : msg.id }; if(acao.acao === "resposta_duvida") delete e.aguardando; });
+    if(r.desfeito) mudarEstado(e => { if(e.ultimoLancamento && e.ultimoLancamento.ref === r.desfeito) delete e.ultimoLancamento; });
   }catch(e){
     log("erro:", msg.id, e.message);
     await atualizar(msg.id, { situacao: "erro", detalhe: e.message.slice(0, 500) }).catch(() => {});
+    await enviar(`${V.PREFIXO} ⚠️ Não consegui tratar esta mensagem (${e.message.slice(0, 120)}). Ela ficou em "A conferir" no site.\n${C.SITE}`, msg.bruto).catch(() => {});
   }
+}
+function lembrar(texto, resposta){
+  mudarEstado(e => {
+    e.memoria = (e.memoria || []).concat([{ quem: "Marcos", texto: String(texto || "").slice(0, 400) }], resposta ? [{ quem: "Assistente", texto: resposta.slice(0, 400) }] : []).slice(-10);
+  });
+}
+async function responder(msg, r, ctx, texto){
+  let corpo = r.resposta;
+  /* pendências do dia, junto com a primeira resposta do dia */
+  const dia = C.hoje().iso, e = lerEstado();
+  if(e.diaPendencias !== dia){
+    const doc = (await lerDoc()).dados, venc = C.vencendo(doc, new Date()), n = (await contagem()).conferir;
+    const partes = [venc.length ? C.textoVencendo(venc) : "", n ? n + (n === 1 ? " item" : " itens") + " a conferir" : ""].filter(Boolean);
+    if(partes.length) corpo += "\n\n📌 Hoje: " + partes.join(" · ");
+    mudarEstado(x => { x.diaPendencias = dia; });
+  }
+  const enviada = await enviar(`${V.PREFIXO} ${corpo}`, msg.bruto);
+  lembrar(texto, r.resposta);
+  if(!enviada) return;
+  mudarEstado(x => {
+    if(r.situacao === "lancado" && r.mudou) x.confirmacoes = (x.confirmacoes || []).concat([{ id: enviada, ref: r.ref, entradas: r.aplicado || [], mensagemId: msg.id }]).slice(-30);
+    if(r.situacao === "conferir") x.aguardando = { ref: ctx.ref, mensagemId: msg.id, perguntaId: enviada, pergunta: r.pergunta, conteudo: msg.texto || msg.tipo, itens: r.itens, quando: msg.quando.toISOString() };
+  });
 }
 
 /* ---------- fila ---------- */
@@ -153,19 +174,33 @@ async function andar(){
   if(andando) return; andando = true;
   try{
     while(fila.length){ await processar(fila.shift()).catch(e => log("falha:", e.message)); await marcarRobo("conectado"); }
+    if(atrasado && pendentesRecebidas) await fimDoAtraso();
   }finally{ andando = false; }
 }
-function receber(sock, lista){
+function receber(lista){
   const e = lerEstado();
   for(const m of lista){
     if(!e.grupo || m.key.remoteJid !== e.grupo || !m.message) continue;
+    if((e.enviados || []).includes(m.key.id)) continue;
     const msg = ler(m);
-    if(!msg || msg.quando < new Date(e.inicio)) continue;   /* antes da primeira conexão: não é lançamento novo */
+    if(!msg || V.doRobo(msg.texto) || msg.quando < new Date(e.inicio)) continue;
     if(fila.some(x => x.id === msg.id)) continue;
     fila.push(msg);
   }
   fila.sort((a, b) => a.quando - b.quando);
   andar();
+}
+/* relatório ao religar: uma mensagem só com o que foi lido enquanto o PC estava desligado */
+let pendentesRecebidas = false, leituraAnterior = null;
+async function fimDoAtraso(){
+  if(!atrasado) return;
+  atrasado = false;
+  if(!relatorio.lidas) return;
+  const n = relatorio.linhas.length, conf = (await contagem()).conferir;
+  const txt = `${V.PREFIXO} voltei. Li ${relatorio.lidas} ${relatorio.lidas === 1 ? "mensagem" : "mensagens"} desde ${dataHora(leituraAnterior)}: lancei ${n}${conf ? ", " + conf + " para conferir" : ""}.` +
+    (n ? "\n" + relatorio.linhas.join("\n") : "") + `\nErrado? responda "desfaz" citando a confirmação ou diga o que corrigir.\n${C.SITE}`;
+  await enviar(txt, null);
+  relatorio.lidas = 0; relatorio.linhas = [];
 }
 
 /* ---------- conexão ---------- */
@@ -174,6 +209,13 @@ async function conectar(){
   const { state, saveCreds } = await useMultiFileAuthState(path.join(AQUI, "sessao"));
   const { version } = await fetchLatestBaileysVersion().catch(() => ({}));
   const sock = makeWASocket({ auth: state, version, browser: Browsers.windows("Financeiro"), logger: pino({ level: "silent" }), syncFullHistory: false, markOnlineOnConnect: false });
+  enviar = async (texto, citar) => {
+    const e = lerEstado(); if(!e.grupo || !conectado) return null;
+    const m = await sock.sendMessage(e.grupo, { text: texto }, citar ? { quoted: citar } : {});
+    const id = m && m.key && m.key.id;
+    if(id) mudarEstado(x => { x.enviados = (x.enviados || []).concat([id]).slice(-200); });
+    return id;
+  };
   sock.ev.on("creds.update", saveCreds);
   sock.ev.on("connection.update", async u => {
     if(u.qr){
@@ -190,9 +232,12 @@ async function conectar(){
       if(qrAberto) writeFileSync(path.join(AQUI, "qr.html"), `<!doctype html><meta charset="utf-8"><title>WhatsApp conectado</title><body style="font-family:system-ui;text-align:center;padding:40px;background:#EDEFEA"><h2>Conectado! Pode fechar esta página.</h2><p>Grupo: ${e.nomeGrupo}</p></body>`);
       conectado = true;
       log("conectado; grupo:", e.nomeGrupo, e.grupo);
-      marcarRobo("conectado");
+      setTimeout(() => { pendentesRecebidas = true; if(!andando && !fila.length) fimDoAtraso(); }, 60000);   /* reserva, se o aviso abaixo não vier */
     }
-    if(u.receivedPendingNotifications){ log("mensagens pendentes recebidas"); marcarRobo("conectado"); }
+    if(u.receivedPendingNotifications){
+      log("mensagens pendentes recebidas");
+      setTimeout(() => { pendentesRecebidas = true; if(!andando && !fila.length) fimDoAtraso().then(() => marcarRobo("conectado")); }, 3000);
+    }
     if(u.connection === "close"){
       conectado = false;
       const cod = u.lastDisconnect && u.lastDisconnect.error && u.lastDisconnect.error.output && u.lastDisconnect.error.output.statusCode;
@@ -201,24 +246,26 @@ async function conectar(){
       setTimeout(conectar, cod === DisconnectReason.restartRequired ? 0 : 5000);
     }
   });
-  sock.ev.on("messages.upsert", ({ messages }) => receber(sock, messages));
-  sock.ev.on("messaging-history.set", ({ messages }) => receber(sock, messages));
+  sock.ev.on("messages.upsert", ({ messages }) => receber(messages));
+  sock.ev.on("messaging-history.set", ({ messages }) => receber(messages));
 }
 
-/* node robo.mjs --testar "texto" [arquivo]: só mostra como classificaria (não conecta nem grava) */
+/* node robo.mjs --testar "texto" [arquivo]: mostra o que responderia (não conecta, não grava, não envia) */
 if(process.argv[2] === "--testar"){
-  const [row] = await db("orcamento?id=eq.principal&select=dados");
-  const arq = process.argv[4] ? path.resolve(process.argv[4]) : null;
-  const texto = arq && /\.(ogg|mp3|m4a|opus)$/.test(arq) ? await transcrever(arq) : process.argv[3];
-  const r = await classificar({ tipo: arq ? "anexo" : "texto", texto, quando: new Date() }, row.dados, arq && !/\.(ogg|mp3|m4a|opus)$/.test(arq) ? arq : null);
-  const nomeCat = id => (row.dados.categorias.find(c => c.id === id) || {}).nome, nomeSt = id => (row.dados.status.find(s => s.id === id) || {}).nome;
-  console.log(JSON.stringify({ texto, ...r, itens: r.itens.map(i => ({ ...i, cat: nomeCat(i.cat) || i.cat, status: nomeSt(i.status) || i.status, problemas: lancamentos.problemas(row.dados, i) })) }, null, 1));
+  const doc = (await lerDoc()).dados, arq = process.argv[4] ? path.resolve(process.argv[4]) : null, audio = arq && /\.(ogg|mp3|m4a|opus|wav)$/.test(arq);
+  const texto = audio ? await transcrever(arq) : process.argv[3] || "";
+  const msg = { id: "TESTE", tipo: arq ? (audio ? "áudio" : "foto") : "texto", texto, quando: new Date(), citado: null };
+  const { acao, ctx } = await entender(msg, doc, texto, audio ? null : arq);
+  const r = V.executar(acao, doc, ctx);
+  console.log(JSON.stringify({ texto, acao: acao.acao || "desfazer", situacao: r.situacao, mudaria: r.mudou }, null, 1) + "\n---\n" + V.PREFIXO + " " + r.resposta);
   process.exit(0);
 }
 
 /* uma instância só (a do login do Windows e uma aberta à mão não brigam) */
-createServer().once("error", () => { console.log("o robô já está rodando"); process.exit(0); }).listen(47811, "127.0.0.1", () => {
+createServer().once("error", () => { console.log("o robô já está rodando"); process.exit(0); }).listen(47811, "127.0.0.1", async () => {
   log("robô iniciado");
+  const [r] = await db("robo?select=ultima_leitura").catch(() => [null]);
+  leituraAnterior = r && r.ultima_leitura;
   setInterval(() => { if(conectado) marcarRobo("conectado"); }, 10 * 60000);
   conectar().catch(e => { log("erro ao conectar:", e.message); process.exit(1); });
 });
