@@ -152,8 +152,8 @@ const DESAFIO = { type: "object", required: ["op", "id", "nome", "tipo", "alvo",
   op: { enum: ["", "criar", "editar", "marcar", "desmarcar", "encerrar", "reabrir", "excluir", "consultar"] }, id: { type: "string" }, nome: { type: "string" },
   tipo: { enum: ["", "sem", "marcar"] }, alvo: { type: "string" }, palavra: { type: "string" }, meta: { type: "integer" }, inicio: { type: "string" }, data: { type: "string" } } };
 const CENARIO = { type: "object", required: ["renda", "gasto", "inicio", "reserva"], properties: { renda: { type: "number" }, gasto: { type: "number" }, inicio: { type: "string" }, reserva: { type: "array", items: { type: "string" } } } };
-export const ESQUEMA = JSON.stringify({ type: "object", required: ["acao", "itens", "alvos", "caixa", "teto", "desafio", "cenario", "resposta", "certeza", "duvida", "conteudo"], properties: {
-  acao: { enum: ["lancar", "status", "corrigir", "caixinha", "teto", "desafio", "cenario", "consulta", "resposta_duvida", "conversa"] }, caixa: CAIXA, teto: TETO, desafio: DESAFIO, cenario: CENARIO,
+export const ESQUEMA = JSON.stringify({ type: "object", required: ["acao", "itens", "alvos", "caixas", "tetos", "desafios", "cenario", "resposta", "certeza", "duvida", "conteudo"], properties: {
+  acao: { enum: ["lancar", "status", "corrigir", "caixinha", "teto", "desafio", "cenario", "consulta", "resposta_duvida", "conversa"] }, caixas: { type: "array", items: CAIXA }, tetos: { type: "array", items: TETO }, desafios: { type: "array", items: DESAFIO }, cenario: CENARIO,
   itens: { type: "array", items: ITEM },
   alvos: { type: "array", items: { type: "object", required: ["n", "novoStatus", "nome", "valor", "cat", "apagar"], properties: {
     n: { type: "integer" }, novoStatus: { type: "string" }, nome: { type: "string" }, valor: { type: "number" }, cat: { type: "string" }, apagar: { type: "boolean" } } } },
@@ -164,9 +164,9 @@ Escolha UMA ação:
 - "lancar": gasto, conta, compra, pagamento ou entrada de dinheiro novo → preencha "itens".
 - "status": mudar o status de lançamento(s) que já existem ("paguei a luz" → status já pago; "adia a academia" → adiado; "cancela o Spotify" → cancelado) → "alvos" com n e novoStatus.
 - "corrigir": mudar nome, valor, categoria ou apagar lançamento(s) existentes ("muda o almoço para 38", "apaga o último") → "alvos".
-- "caixinha": criar, editar (nome, meta, prazo, saldo inicial, grupo), excluir, transferir entre caixinhas ou consultar uma caixinha → preencha "caixa". Guardar dinheiro numa caixinha ou tirar dela NÃO é "caixinha": é "lancar" (veja abaixo).
-- "teto": definir/mudar o teto de gasto (% da entrada do mês) de um grupo, categoria ou subcategoria ("teto de Despesas Pessoais 10%"), remover ("tira o teto de Lazer") ou mudar o aviso ("avisa com 70%") → "teto": op definir|remover|alerta, "alvo" = id EXATO do grupo (lista GRUPOS) ou da categoria/subcategoria (lista CATEGORIAS), "pct" = a porcentagem (em alerta, o % do aviso). Fora de "teto": op "", alvo "", pct 0.
-- "desafio": criar ("desafio 30 dias sem delivery" → tipo "sem", alvo = id da categoria/grupo e/ou palavra; "desafio academia 20 dias" → tipo "marcar"), marcar um dia cumprido ("fui na academia hoje" → op marcar, id do desafio, data AAAA-MM-DD), desmarcar, editar (nome, meta), encerrar, reabrir, excluir ou consultar → preencha "desafio". "meta" em dias (0 = sem meta; -1 = não mudar). "inicio" AAAA-MM-DD ("" = hoje). Fora de "desafio": op "" e vazios (meta 0).
+- "caixinha": criar, editar (nome, meta, prazo, saldo inicial, grupo), excluir, transferir entre caixinhas ou consultar caixinhas → preencha "caixas" com UMA operação por caixinha, na ordem (pediu várias = várias operações; nunca deixe nenhuma de fora). Guardar dinheiro numa caixinha ou tirar dela NÃO é "caixinha": é "lancar" (veja abaixo).
+- "teto": definir/mudar o teto de gasto (% da entrada do mês) de um grupo, categoria ou subcategoria ("teto de Despesas Pessoais 10%"), remover ("tira o teto de Lazer") ou mudar o aviso ("avisa com 70%") → "tetos": uma operação por teto pedido, cada uma com op definir|remover|alerta, "alvo" = id EXATO do grupo (lista GRUPOS) ou da categoria/subcategoria (lista CATEGORIAS), "pct" = a porcentagem (em alerta, o % do aviso). Fora de "teto": "tetos" [].
+- "desafio": criar ("desafio 30 dias sem delivery" → tipo "sem", alvo = id da categoria/grupo e/ou palavra; "desafio academia 20 dias" → tipo "marcar"), marcar um dia cumprido ("fui na academia hoje" → op marcar, id do desafio, data AAAA-MM-DD), desmarcar, editar (nome, meta), encerrar, reabrir, excluir ou consultar → preencha "desafios" com uma operação por desafio pedido. "meta" em dias (0 = sem meta; -1 = não mudar). "inicio" AAAA-MM-DD ("" = hoje). Fora de "desafio": "desafios" [].
 - "cenario": simulação "e se" de renda × reserva ("se a renda cair para 5 mil a partir de janeiro, até quando a reserva aguenta?") → "cenario": renda (por mês), gasto (por mês; 0 = usar a média dos últimos meses), inicio (nome do mês em português; "" = o próximo), reserva (ids das caixinhas; [] = todas). O código faz a conta. Fora de "cenario": renda 0, gasto 0, inicio "", reserva [].
 - "resposta_duvida": a mensagem responde à DÚVIDA PENDENTE (se houver) → "itens" finais completos do lançamento original, já corrigidos com a resposta.
 - "consulta": pergunta sobre os dados → responda em "resposta", curto (WhatsApp), usando SÓ os números dos DADOS (não recalcule nada que já esteja lá; some só o que for pedido). Se não der para responder com os dados, diga.
@@ -180,7 +180,7 @@ Regras dos itens:
 - "parcelas": 1, ou o número de vezes em compra parcelada ("300 em 3x" → valor 300 TOTAL e parcelas 3). "freq": "" ou a recorrência de conta fixa ("todo mês" → mensal; também semanal, quinzenal, bimestral, trimestral, semestral, anual).
 - "cx": "" ou o id EXATO da caixinha. Guardar ("guarda 200 na viagem") = destino "mes", cx da caixinha, status já pago, cat "" (o código escolhe a de reserva). Tirar/resgatar ("tira 50 da reserva") = destino "entrada" com cx.
 - REGRAS APRENDIDAS: se o nome do gasto bate com uma regra, use a categoria dela.
-Regras da caixa: campos que não mudam: textos "", números -1 (meta, inicial, valor). "prazo" AAAA-MM (ou "-" para tirar o prazo). "mae": id da caixinha mãe ao criar subcaixinha, senão "". "cx": a caixinha alvo (em transferir, a de origem) e "para" a de destino. Ao criar com valor ("cria a sub Hotel na Viagem e põe 100"): "valor" 100 e "origem" "novo" (dinheiro novo); "origem" "geral" só se disser que sai do que já estava na caixinha ("tira 100 do que já tinha", "dos 500"). Fora de "caixinha", use op "" e os vazios.
+Regras de cada operação de caixa: campos que não mudam: textos "", números -1 (meta, inicial, valor). "prazo" AAAA-MM (ou "-" para tirar o prazo). "mae": id da caixinha mãe ao criar subcaixinha (se a mãe está sendo criada nesta mesma mensagem, o NOME dela, e a mãe vem antes na lista), senão "". "cx": a caixinha alvo (em transferir, a de origem) e "para" a de destino. Ao criar com valor ("cria a sub Hotel na Viagem e põe 100"): "valor" 100 e "origem" "novo" (dinheiro novo); "origem" "geral" só se disser que sai do que já estava na caixinha ("tira 100 do que já tinha", "dos 500"). Fora de "caixinha": "caixas" [].
 Regras dos alvos: "n" = número da linha em LANÇAMENTOS. Campos que não mudam: novoStatus "", nome "", valor 0, cat "", apagar false. "o último" = o de maior n do mês atual.
 certeza = false se houver dúvida real (valor ilegível, categoria ambígua, não dá para saber qual lançamento); explique em "duvida" como UMA pergunta curta e direta ao Marcos. Se certeza true, duvida "".
 "conteudo": uma frase do que a mensagem diz/mostra. Campos sem uso: listas vazias e textos "".`;
@@ -250,7 +250,24 @@ function achar(doc, l){
 }
 
 /* ctx: {agora, ref, linhas, aguardando:{ref}, desfazer:{ref, entradas}} → {mudou, resposta, situacao, aplicado} */
+/* várias operações de caixinha/teto/desafio na mesma mensagem: uma de cada vez, sobre o mesmo documento */
+const LISTA = { caixinha: ["caixas", "caixa"], teto: ["tetos", "teto"], desafio: ["desafios", "desafio"] };
 export function executar(a, doc, ctx){
+  const li = LISTA[a.acao];
+  if(li && Array.isArray(a[li[0]])){
+    const ops = a[li[0]].filter(o => o && o.op);
+    if(ops.length <= 1) return executar({ ...a, [li[0]]: undefined, [li[1]]: ops[0] || {} }, doc, ctx);
+    const rs = [];
+    for(const o of ops){ const r = executar({ ...a, [li[0]]: undefined, [li[1]]: o }, doc, ctx); rs.push(r); if(r.confirmar) break; }
+    const limpa = t => t.split("\n").filter(l => l !== C.SITE).join("\n");
+    const conf = rs.find(r => r.confirmar);
+    /* resposta enxuta: a linha principal de cada operação e, no fim, a árvore de cada caixinha-mãe que ganhou sub */
+    const maes = [...new Set(rs.map(r => r.mae).filter(Boolean))].map(id => (doc.caixinhas || []).find(c => c.id === id)).filter(Boolean);
+    const arvore = maes.map(m => [X.texto(doc, m), ...(doc.caixinhas || []).filter(c => c.pai === m.id).map(c => "   " + X.texto(doc, c))].join("\n"));
+    const linhas = rs.map(r => maes.length ? limpa(r.resposta).split("\n")[0] : limpa(r.resposta));
+    return { mudou: rs.some(r => r.mudou), situacao: "consulta", resposta: linhas.join(maes.length ? "\n" : "\n\n") + (arvore.length ? "\n\n" + arvore.join("\n\n") : "") + (rs.some(r => r.mudou) ? "\n" + C.SITE : ""),
+      ...(conf ? { confirmar: conf.confirmar } : {}), ...(rs.some(r => r.limparPergunta) ? { limparPergunta: true } : {}) };
+  }
   C.ajustarSobras(doc);
   if(a.acao === "sobra") return { ...C.responderSobra(doc, ctx.pergunta, a.resp, L.mesPara), situacao: "consulta", limparPergunta: true };
   if(a.acao === "caixinha"){

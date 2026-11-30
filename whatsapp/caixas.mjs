@@ -73,12 +73,12 @@ export function operar(doc, o, ctx){
     const nome = String(o.nome || "").trim();
     if(!nome) return { mudou: false, resposta: "❓ Qual o nome da caixinha?" };
     if(achar(doc, nome).some(c => norm(c.nome) === norm(nome))) return { mudou: false, resposta: `Já existe a caixinha "${nome}".` };
-    const mae = o.mae && porId(o.mae);
+    const mae = o.mae && (porId(o.mae) || achar(doc, o.mae).filter(c => !c.pai)[0]);   /* por id ou pelo nome (mãe criada na mesma mensagem) */
     if(o.mae && !mae) return { mudou: false, resposta: "❓ Em qual caixinha ela fica (a mãe)?" };
     if(mae && mae.pai) return { mudou: false, resposta: "Só dá dois níveis: a mãe escolhida já é uma subcaixinha." };
     /* primeira sub numa caixinha que já tem dinheiro: como o site (prepararMae), tudo o que era dela vai para a sub
        "Geral" — nada é apagado e o histórico continua ligado */
-    const geral = mae && !subs(doc, mae).length && (temMovimento(doc, mae) || mae.meta > 0) ? separarGeral(doc, mae, ctx.idNovo) : null;
+    const geral = mae && !subs(doc, mae).length && temMovimento(doc, mae) ? separarGeral(doc, mae, ctx.idNovo) : null;
     const usadas = cxs(doc).map(c => c.hex), hex = mae ? mae.hex : (PAL.find(h => !usadas.includes(h)) || PAL[cxs(doc).length % PAL.length]);
     const cx = { id: ctx.idNovo("cx"), nome, hex, meta: o.meta > 0 ? o.meta : 0, prazo: prazoOk(o.prazo) ? o.prazo : "", inicial: o.inicial > 0 ? o.inicial : 0,
       pai: mae ? mae.id : null, grupo: !mae && doc.grupos.some(g => g.id === o.grupo) ? o.grupo : null };
@@ -96,7 +96,7 @@ export function operar(doc, o, ctx){
     const linhas = [`🐷 Caixinha criada: ${texto(doc, cx)}${extra}`];
     if(geral) linhas.push(`O que "${mae.nome}" já tinha (${brl(saldo(doc, geral))}) foi para a sub "Geral". Para dividir: "passa 100 do Geral para ${cx.nome}".`);
     if(mae) linhas.push(texto(doc, mae), ...subs(doc, mae).map(s => "   " + texto(doc, s)));
-    return { mudou: true, resposta: linhas.join("\n") };
+    return { mudou: true, resposta: linhas.join("\n"), mae: mae ? mae.id : null };
   }
   const cx = porId(o.cx || o.de);
   if(!cx) return { mudou: false, resposta: "❓ Qual caixinha? Tenho: " + (cxs(doc).map(c => c.nome).join(", ") || "nenhuma") };

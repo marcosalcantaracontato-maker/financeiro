@@ -191,3 +191,24 @@ console.log("fase2 desafio-dia: ok");
   assert.deepStrictEqual(dif, {criar:[], apagar:[{chave:Object.keys(des)[0], eventId:"ev1"}]});
 }
 console.log("fase2 projeto5: ok");
+
+// 11. várias caixinhas (e subs da mãe criada na mesma mensagem), vários tetos e desafios numa mensagem só
+{
+  const dm = novo(), cm = ctx(dm), cxo = o => ({op:"criar", cx:"", nome:"", meta:-1, prazo:"", inicial:-1, mae:"", grupo:"", para:"", valor:-1, origem:"", ...o});
+  let rm = V.executar({acao:"caixinha", caixas:[cxo({nome:"Habilitação", meta:3000}), cxo({nome:"Passaporte", meta:500}), cxo({nome:"Casamento", meta:20000}),
+    cxo({nome:"Festa", mae:"Casamento", meta:12000}), cxo({nome:"Lua de mel", mae:"Casamento", meta:8000})]}, dm, cm);
+  assert(rm.mudou, rm.resposta);
+  assert.deepStrictEqual(dm.caixinhas.map(c => c.nome + (c.pai ? "<" + dm.caixinhas.find(x => x.id === c.pai).nome : "")),
+    ["Viagem", "Habilitação", "Passaporte", "Casamento", "Festa<Casamento", "Lua de mel<Casamento"]);
+  assert.strictEqual((rm.resposta.match(/Caixinha criada/g) || []).length, 5);
+  assert.strictEqual((rm.resposta.match(/github\.io/g) || []).length, 1);   // link uma vez só
+  rm = V.executar({acao:"teto", tetos:[{op:"definir", alvo:"k", pct:10}, {op:"definir", alvo:"t", pct:5}]}, dm, cm);
+  assert(rm.mudou && dm.tetos.lista.length === 2);
+  const df = o => ({op:"criar", id:"", nome:"", tipo:"marcar", alvo:"", palavra:"", meta:0, inicio:"", data:"", ...o});
+  rm = V.executar({acao:"desafio", desafios:[df({nome:"Academia"}), df({nome:"Leitura"})]}, dm, cm);
+  assert(rm.mudou && dm.desafios.length === 2);
+  // uma só continua funcionando, e o formato antigo (caixa) também
+  rm = V.executar({acao:"caixinha", caixas:[cxo({nome:"Carro"})]}, dm, cm); assert(rm.mudou && /Carro/.test(rm.resposta));
+  rm = V.executar({acao:"caixinha", caixa:cxo({nome:"Moto"})}, dm, cm); assert(rm.mudou);
+}
+console.log("fase2 várias: ok");
