@@ -20,7 +20,7 @@ const AJUDA = `O que dá para pedir:
 • Status: "paguei a luz", "adia a academia", "cancela o Spotify"
 • Parcelado/fixo: "tênis 300 em 3x", "internet 99 todo mês dia 10"
 • Caixinhas: "guarda 200 na viagem", "tira 50 da reserva", "passa 100 da reserva pra viagem", "cria a caixinha Carro com meta de 20 mil", "caixinhas"
-• Dívidas: "cadastra a dívida Nubank de 7 mil", "paguei 500 do Nubank", "a dívida do Nubank subiu 1000", "dívidas"
+• Dívidas: "cadastra a dívida Nubank de 7 mil", "paguei 500 do Nubank", "a dívida do Nubank subiu 1000 em outubro", "liga o pagamento do Henrique à dívida Mercado RNA", "dívidas"
 • Corrigir: "muda o almoço para 38", "era Transporte", "apaga o último", ou "desfaz"
 • Tetos: "teto de Despesas Pessoais 10%", "tetos", "tira o teto de Lazer"
 • Desafios: "desafio 30 dias sem delivery", "desafio academia 20 dias", "fui na academia hoje", "desafios"
@@ -147,8 +147,9 @@ const ITEM = { type: "object", required: ["destino", "nome", "valor", "mes", "ca
   status: { type: "string" }, venc: { type: "string" }, natureza: { type: "string" }, descricao: { type: "string" },
   parcelas: { type: "integer" }, freq: { type: "string" }, cx: { type: "string" }, dv: { type: "string" }, data: { type: "string" } } };
 ITEM.required.push("parcelas", "freq", "cx", "dv", "data");
-const DIVIDA = { type: "object", required: ["op", "dv", "nome", "valor", "prazo"], properties: {
-  op: { enum: ["", "criar", "editar", "aumentar", "excluir", "consultar"] }, dv: { type: "string" }, nome: { type: "string" }, valor: { type: "number" }, prazo: { type: "string" } } };
+const DIVIDA = { type: "object", required: ["op", "dv", "nome", "valor", "prazo", "mes", "busca"], properties: {
+  op: { enum: ["", "criar", "editar", "aumentar", "ligar", "desligar", "excluir", "consultar"] }, dv: { type: "string" }, nome: { type: "string" }, valor: { type: "number" }, prazo: { type: "string" },
+  mes: { type: "string" }, busca: { type: "string" } } };
 const CAIXA = { type: "object", required: ["op", "cx", "nome", "meta", "prazo", "inicial", "mae", "grupo", "para", "valor", "origem"], properties: {
   origem: { enum: ["", "novo", "geral"] },
   op: { enum: ["", "criar", "editar", "excluir", "transferir", "consultar"] }, cx: { type: "string" }, nome: { type: "string" }, meta: { type: "number" },
@@ -171,7 +172,7 @@ Escolha UMA ação:
 - "status": mudar o status de lançamento(s) que já existem ("paguei a luz" → status já pago; "adia a academia" → adiado; "cancela o Spotify" → cancelado) → "alvos" com n e novoStatus.
 - "corrigir": mudar nome, valor, categoria ou apagar lançamento(s) existentes ("muda o almoço para 38", "apaga o último") → "alvos".
 - "caixinha": criar, editar (nome, meta, prazo, saldo inicial, grupo), excluir, transferir entre caixinhas ou consultar caixinhas → preencha "caixas" com UMA operação por caixinha, na ordem (pediu várias = várias operações; nunca deixe nenhuma de fora). Guardar dinheiro numa caixinha ou tirar dela NÃO é "caixinha": é "lancar" (veja abaixo).
-- "divida": dívidas (o que o Marcos deve e vai pagando aos poucos; lista DÍVIDAS, separada das caixinhas): cadastrar ("cadastra a dívida Nubank de 7 mil" → op criar, nome, valor), aumentar ("a dívida do Nubank subiu 1000", "gastei mais 1000 no cartão do Nubank" → op aumentar, dv, valor), editar (nome, valor inicial, prazo), excluir ou consultar → "dividas" com uma operação por dívida. Campos que não mudam: textos "", valor -1; "prazo" AAAA-MM ("-" tira). PAGAR uma dívida ("paguei 500 do Nubank") NÃO é "divida": é "lancar" com dv. Fora de "divida": "dividas" [].
+- "divida": dívidas (o que o Marcos deve e vai pagando aos poucos; lista DÍVIDAS, separada das caixinhas): cadastrar ("cadastra a dívida Nubank de 7 mil" → op criar, nome, valor), aumentar ("a dívida do Nubank subiu 1000", "gastei mais 1000 no cartão do Nubank" → op aumentar, dv, valor; "mes" = nome do mês em português se ele disser quando, ex. "subiu 1000 em outubro" → "outubro", senão ""), ligar um lançamento que JÁ EXISTE à dívida ("liga o pagamento do Henrique à dívida Mercado RNA" → op ligar, dv, "busca" = palavra que identifica o lançamento, ex. "henrique"), desligar ("desliga o pagamento do Henrique da dívida" → op desligar, dv, busca), editar (nome, valor inicial, prazo), excluir ou consultar → "dividas" com uma operação por dívida. Campos que não mudam: textos "", valor -1; "prazo" AAAA-MM ("-" tira). PAGAR uma dívida ("paguei 500 do Nubank") NÃO é "divida": é "lancar" com dv. Fora de "divida": "dividas" [].
 - "teto": definir/mudar o teto de gasto (% da entrada do mês) de um grupo, categoria ou subcategoria ("teto de Despesas Pessoais 10%"), remover ("tira o teto de Lazer") ou mudar o aviso ("avisa com 70%") → "tetos": uma operação por teto pedido, cada uma com op definir|remover|alerta, "alvo" = id EXATO do grupo (lista GRUPOS) ou da categoria/subcategoria (lista CATEGORIAS), "pct" = a porcentagem (em alerta, o % do aviso). Fora de "teto": "tetos" [].
 - "desafio": criar ("desafio 30 dias sem delivery" → tipo "sem", alvo = id da categoria/grupo e/ou palavra; "desafio academia 20 dias" → tipo "marcar"), marcar um dia cumprido ("fui na academia hoje" → op marcar, id do desafio, data AAAA-MM-DD), desmarcar, editar (nome, meta), encerrar, reabrir, excluir ou consultar → preencha "desafios" com uma operação por desafio pedido. "meta" em dias (0 = sem meta; -1 = não mudar). "inicio" AAAA-MM-DD ("" = hoje). Fora de "desafio": "desafios" [].
 - "cenario": simulação "e se" de renda × reserva ("se a renda cair para 5 mil a partir de janeiro, até quando a reserva aguenta?") → "cenario": renda (por mês), gasto (por mês; 0 = usar a média dos últimos meses), inicio (nome do mês em português; "" = o próximo), reserva (ids das caixinhas; [] = todas). O código faz a conta. Fora de "cenario": renda 0, gasto 0, inicio "", reserva [].
@@ -297,7 +298,7 @@ export function executar(a, doc, ctx){
   }
   if(a.acao === "divida"){
     if(!a.divida || !a.divida.op) return { mudou: false, resposta: "❓ " + (a.duvida || "O que fazer com a dívida?"), situacao: "consulta" };
-    const r = Y.operar(doc, a.divida, { mes: C.mesAtual(doc, ctx.agora), confirmado: !!ctx.confirmado, idNovo });
+    const r = Y.operar(doc, a.divida, { mes: C.mesAtual(doc, ctx.agora), mesDe: n => C.mesPorNome(doc, L.nomeMes(n) || n), confirmado: !!ctx.confirmado, idNovo });
     return { ...r, resposta: r.resposta + (r.mudou ? "\n" + C.SITE : ""), situacao: "consulta", limparPergunta: !!ctx.confirmado };
   }
   if(a.acao === "duplicata"){

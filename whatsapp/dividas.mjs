@@ -23,8 +23,18 @@ export function lista(doc){
   return dvs(doc).map(dv => { const s = D.situacao(doc, dv); return `${dv.id} | ${dv.nome} | falta ${brl(Math.max(0, s.falta))} | total ${brl(s.total)} | prazo ${dv.prazo || "—"}${s.estado === "quitada" ? " | quitada" : ""}`; }).join("\n") || "(nenhuma)";
 }
 
-/* op: {op: criar|editar|aumentar|excluir|consultar, dv, nome, valor, prazo}; números -1 e textos "" = não mexer.
-   ctx: {mes (mês atual, para o aumento), confirmado, idNovo} */
+/* lançamentos de meses reais cujo nome contém a busca (cenários nunca são tocados) */
+function acharItens(doc, busca){
+  const b = norm(busca).replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim(), out = [];
+  if(!b) return out;
+  doc.meses.filter(m => m.tipo !== "cenario").forEach(m => m.itens.forEach(it => {
+    const n = norm(it.nome).replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ");
+    if(it.nome && n.includes(b)) out.push({ m, it });
+  }));
+  return out;
+}
+/* op: {op: criar|editar|aumentar|ligar|desligar|excluir|consultar, dv, nome, valor, prazo, mes, busca}; números -1 e textos "" = não mexer.
+   ctx: {mes (mês atual), mesDe (nome → mês real ou null), confirmado, idNovo} */
 export function operar(doc, o, ctx){
   const porId = id => dvs(doc).find(x => x.id === id);
   if(o.op === "consultar") return { mudou: false, resposta: o.dv && porId(o.dv) ? texto(doc, porId(o.dv)) : textoTodas(doc) };
@@ -43,9 +53,19 @@ export function operar(doc, o, ctx){
   if(o.op === "aumentar"){
     const v = Math.round((o.valor || 0) * 100) / 100;
     if(!(v > 0)) return { mudou: false, resposta: "❓ Quanto a dívida aumentou?" };
-    if(!ctx.mes) return { mudou: false, resposta: "Não existe o mês atual no site para registrar o aumento." };
-    dv.aumentos.push({ mes: ctx.mes.id, valor: v });
-    return { mudou: true, resposta: `📈 ${dv.nome} aumentou ${brl(v)} (não mexe na sobra)\n${texto(doc, dv)}` };
+    const m = o.mes ? (ctx.mesDe ? ctx.mesDe(o.mes) : null) : ctx.mes;
+    const nomeMes = String(o.mes || "").charAt(0).toUpperCase() + String(o.mes || "").slice(1);
+    if(!m) return { mudou: false, resposta: o.mes ? `Não existe o mês ${nomeMes} no site para registrar o aumento.` : "Não existe o mês atual no site para registrar o aumento." };
+    dv.aumentos.push({ mes: m.id, valor: v });
+    return { mudou: true, resposta: `📈 ${dv.nome} aumentou ${brl(v)} em ${m.nome} (não mexe na sobra)\n${texto(doc, dv)}` };
+  }
+  if(o.op === "ligar" || o.op === "desligar"){
+    const ligar = o.op === "ligar";
+    const achados = acharItens(doc, o.busca).filter(x => ligar ? x.it.dv !== dv.id : x.it.dv === dv.id);
+    if(!achados.length) return { mudou: false, resposta: `Não achei lançamento com "${o.busca || ""}"${ligar ? " para ligar" : ` ligado a ${dv.nome}`}.` };
+    /* ponytail: liga todos os que batem (parcelas "(1/3)", "(2/3)"… vêm juntas); "desliga …" desfaz */
+    achados.forEach(x => { if(ligar){ x.it.dv = dv.id; delete x.it.cx; } else delete x.it.dv; });
+    return { mudou: true, resposta: `${ligar ? "🔗 Ligado" : "✂️ Desligado"}${ligar ? " a" : " de"} ${dv.nome}:\n` + achados.map(x => `• ${x.m.nome}: ${x.it.nome} ${brl(x.it.valor || 0)}`).join("\n") + `\n${texto(doc, dv)}` };
   }
   if(o.op === "editar"){
     const mud = [];
