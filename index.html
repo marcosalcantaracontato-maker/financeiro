@@ -30,7 +30,7 @@
     --fio:#B9BFB6; --fio-ctl:#747C76;
     --mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;
     --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
-    --t-rot:12px; --t-corpo:16px; --t-juiz:48px;
+    --t-rot:12px; --t-corpo:16px; --t-juiz:48px; --t-mes:30px;
     --e1:4px; --e2:8px; --e3:12px; --e4:16px; --e6:24px; --e8:32px;
     --linha:40px; --alvo:32px; --faixa:24px;
     --snap:40ms; --ui:120ms; --gentle:240ms; --lively:320ms; --ambient:2400ms;
@@ -131,10 +131,13 @@
   .menu.compacto .juiz{max-height:0;opacity:0;margin-top:0;overflow:hidden}
   .menu.compacto .saldoMini{display:inline}
   .menu.compacto .topo-in{padding-top:var(--e2);padding-bottom:var(--e2)}
+  .menu.compacto .nomeMes{font-size:22px}
+  .navMes{margin-left:auto}
   .nomeMes{
-    font-family:var(--sans);font-weight:700;font-size:var(--t-corpo);color:inherit;
+    font-family:var(--sans);font-weight:700;font-size:var(--t-mes);letter-spacing:-.01em;color:inherit;
     border:0;border-bottom:1px dotted var(--fio-ctl);border-radius:0;background:transparent;padding:var(--e1) var(--e2);
-    min-width:0;flex:1 1 auto;display:block;line-height:1.4;resize:none;overflow:hidden;
+    /* o campo tem o tamanho do nome (não estica até o meio da tela); o mês é o título da página */
+    min-width:5ch;max-width:100%;field-sizing:content;flex:0 1 auto;display:block;line-height:1.25;resize:none;overflow:hidden;
     white-space:pre-wrap;overflow-wrap:break-word;max-height:5.6em;
   }
   .nomeMes:focus{outline:none;border-bottom:2px solid var(--tinta);background:var(--papel2)}
@@ -991,7 +994,7 @@
 
   /* ---------- celular: linha em dois andares, nada cortado ---------- */
   @media (max-width:600px){
-    :root{--t-juiz:36px}
+    :root{--t-juiz:36px;--t-mes:24px}
     .topo-in{padding:var(--e2) var(--e3)}
     .wrap,.painel{padding:0 var(--e3)}
     .regua{grid-template-columns:repeat(2,minmax(0,1fr))}
