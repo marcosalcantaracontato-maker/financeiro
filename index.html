@@ -2517,6 +2517,15 @@
       tag.addEventListener("click", function(e){ e.stopPropagation(); abrirCaixas(cxDoItem.id); });
       td2.appendChild(tag);
     }
+    var dvDoItem = item.dv ? dividaDe(item.dv) : null;
+    if(dvDoItem){
+      var tagD = document.createElement("button"); tagD.type = "button"; tagD.className = "cxTag";
+      tagD.title = "Pagamento da dívida “" + dvDoItem.nome + "” — clique para abrir";
+      var tagDI = document.createElement("i"); tagDI.style.setProperty("--c", dvDoItem.hex);
+      tagD.append(tagDI, document.createTextNode("Dívida · " + dvDoItem.nome));
+      tagD.addEventListener("click", function(e){ e.stopPropagation(); abrirDividas(dvDoItem.id); });
+      td2.appendChild(tagD);
+    }
     var nome = document.createElement("textarea");
     nome.className = "txt"; nome.rows = 1; nome.value = item.nome;
     nome.setAttribute("aria-label","Nome do item");
@@ -3083,6 +3092,12 @@
             avisoRapido("“" + nomeDe(item) + "” não está mais ligado à caixinha", {rotulo:"Desfazer", tempo:6000, acao:function(){ item.cx = era; desenharLinhas(); calcular(); }});
           }}
         : {texto:"Guardar numa caixinha…", acao:function(){ setTimeout(function(){ menuLigarCaixa(botao, item); }, 0); }},
+      item.dv && dividaDe(item.dv)
+        ? {texto:"Desligar da dívida “" + dividaDe(item.dv).nome + "”", acao:function(){
+            var era = item.dv; delete item.dv; desenharLinhas(); calcular(); gravarAgora();
+            avisoRapido("“" + nomeDe(item) + "” não está mais ligado à dívida", {rotulo:"Desfazer", tempo:6000, acao:function(){ item.dv = era; delete item.cx; desenharLinhas(); calcular(); gravarAgora(); }});
+          }}
+        : {texto:"Ligar a uma dívida…", acao:function(){ setTimeout(function(){ menuLigarDivida(botao, item); }, 0); }},
       {texto:"Marcar vários…", lado:"em lote", acao:function(){ entrarSelecao(item); }},
       {sep:true},
       {texto:"Copiar para outros meses…", desabilitado: !outros, lado: outros ? "" : "só há um mês",
@@ -3160,6 +3175,7 @@
       alvos.forEach(function(c){
         var novo = {nome:item.nome, valor: levar ? item.valor : 0, cat:item.cat, status:item.status};
         if(item.cx) novo.cx = item.cx;
+        if(item.dv) novo.dv = item.dv;
         var dt = detParaCopia(item); if(dt) novo.det = dt;
         c.m.itens.splice(posicaoNoDestino(origem, i, c.m), 0, novo);
         feitos.push({m:c.m, it:novo});
@@ -5819,7 +5835,7 @@
   function menuLigarCaixa(ancora, item){
     var op = [{cabeca:"Guardar “" + nomeDe(item) + "” em"}];
     function ligar(cx){
-      item.cx = cx.id; desenharLinhas(); calcular(); gravarAgora(); piscar(trDe(item));
+      item.cx = cx.id; delete item.dv; desenharLinhas(); calcular(); gravarAgora(); piscar(trDe(item));
       avisoRapido("“" + nomeDe(item) + "” agora guarda em “" + nomeCompletoCx(cx) + "”");
     }
     principaisCx().forEach(function(cx){
@@ -5830,7 +5846,7 @@
     });
     if(estado.caixinhas.length) op.push({sep:true});
     op.push({texto:"Nova caixinha…", acao:function(){
-      setTimeout(function(){ novaCaixa(ancora, function(cx){ item.cx = cx.id; desenharLinhas(); calcular(); gravarAgora(); }); }, 0);
+      setTimeout(function(){ novaCaixa(ancora, function(cx){ item.cx = cx.id; delete item.dv; desenharLinhas(); calcular(); gravarAgora(); }); }, 0);
     }});
     popup(ancora, op);
   }
@@ -6177,6 +6193,20 @@
       estado.dividas.splice(estado.dividas.indexOf(dv), 1);
     });
   }
+  /* ligar um lançamento a uma dívida (sai da caixinha, se estava numa) */
+  function menuLigarDivida(ancora, item){
+    var op = [{cabeca:"Ligar “" + nomeDe(item) + "” à dívida"}];
+    function ligar(dv){
+      item.dv = dv.id; delete item.cx; desenharLinhas(); calcular(); gravarAgora(); piscar(trDe(item));
+      avisoRapido("“" + nomeDe(item) + "” agora paga “" + dv.nome + "”");
+    }
+    DV.ordenar(estado, estado.dividas).forEach(function(dv){
+      op.push({texto:dv.nome, traco:dv.hex, lado:fmt(Math.max(0, sitDv(dv).falta)), acao:function(){ ligar(dv); }});
+    });
+    if(estado.dividas.length) op.push({sep:true});
+    op.push({texto:"Nova dívida…", acao:function(){ setTimeout(function(){ novaDivida(ancora, ligar); }, 0); }});
+    popup(ancora, op);
+  }
   /* trilho: um cartão por dívida, em aberto em cima */
   function desenharTrilhoDividas(){
     var lista = $("tLista"), rolagem = lista.scrollTop;
@@ -6393,7 +6423,7 @@
     confirmarLote(ancora, "Guardar em “" + nomeCompletoCx(cx) + "”", linhas, antes, antes - extra, null, "Guardar " + fmt(tot), function(){
       var st = statusPara("conta");
       comDesfazer(fmt(tot) + " em " + plural(l.length, "lançamento", "lançamentos") + " agora vão para “" + nomeCompletoCx(cx) + "”", function(){
-        l.forEach(function(it){ it.cx = cx.id; it.status = st; });
+        l.forEach(function(it){ it.cx = cx.id; delete it.dv; it.status = st; });
       });
       sairSelecao();
     });

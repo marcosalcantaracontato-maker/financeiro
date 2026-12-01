@@ -106,5 +106,24 @@ await p.click("#tVista button[data-v=caixinhas]");
 assert.deepStrictEqual(await p.$$eval("#tLista .tCx .nomeT", l => l.map(x => x.textContent)), ["Viagem"]);
 console.log("dividas (tela): ok");
 
+
+// ---------- site: linha do lançamento ----------
+await p.evaluate(() => { const d = orcamentoApp.dados(), m = d.meses.find(x => x.id === d.ativo), st = d.status.find(s => s.modo === "conta");
+  m.itens = [{nome:"Cartão", valor:300, cat:null, status:st.id, cx:"cxV"}]; orcamentoApp.aplicar(d); });
+const linha = () => p.locator("main tr[data-i]").first();
+await linha().locator("button.pegar").press("Enter"); await p.click(".pop button:has-text('Ligar a uma dívida…')");
+await p.click(".pop button:has-text('Nubank')");
+let lig = await p.evaluate(() => { const d = orcamentoApp.dados(); return d.meses.find(x => x.id === d.ativo).itens[0]; });
+assert.deepStrictEqual([lig.dv && "sim", lig.cx], ["sim", undefined]);   // ligou na dívida e saiu da caixinha
+assert(/Dívida · Nubank/.test(await linha().textContent()));
+await linha().locator("button.pegar").press("Enter"); await p.click(".pop button:has-text('Desligar da dívida')");
+lig = await p.evaluate(() => { const d = orcamentoApp.dados(); return d.meses.find(x => x.id === d.ativo).itens[0]; });
+assert.strictEqual(lig.dv, undefined);
+await linha().locator("button.pegar").press("Enter"); await p.click(".pop button:has-text('Ligar a uma dívida…')"); await p.click(".pop button:has-text('Nubank')");
+await linha().locator("button.pegar").press("Enter"); await p.click(".pop button:has-text('Guardar numa caixinha…')"); await p.click(".pop button:has-text('Viagem')");
+lig = await p.evaluate(() => { const d = orcamentoApp.dados(); return d.meses.find(x => x.id === d.ativo).itens[0]; });
+assert.deepStrictEqual([lig.cx, lig.dv], ["cxV", undefined]);          // e o contrário também
+console.log("dividas (linha): ok");
+
 assert.deepStrictEqual(erros, []);
 await b.close();
