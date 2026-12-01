@@ -30,6 +30,34 @@ export function textoResumo(doc, m){
   const r = resumoMes(doc, m);
   return `${m.nome}: entradas ${brl(r.entradas)} · gastos ${brl(r.gastos)} · ${r.sobra < 0 ? "falta" : "sobra"} ${brl(Math.abs(r.sobra))}`;
 }
+/* resumo completo do mês ("como está dezembro?"): formato fixo, um item por linha em todas as seções */
+export function textoMes(doc, m){
+  const r = resumoMes(doc, m), itens = m.itens.filter(it => it.nome || it.valor);
+  const cat = id => doc.categorias.find(c => c.id === id);
+  const grupo = it => { const c = cat(it.cat), p = c && c.pai ? cat(c.pai) : c, g = p && doc.grupos.find(x => x.id === p.grupo); return g ? g.nome : "Sem grupo"; };
+  const dv = it => { const d = it.dv && (doc.dividas || []).find(x => x.id === it.dv); return d ? " · 💳 " + d.nome : ""; };
+  const soma = l => l.reduce((s, it) => s + (it.valor || 0), 0);
+  const linha = (it, extra = "") => `• ${it.nome || "(sem nome)"} ${brl(it.valor || 0)}${dv(it)}${extra}`;
+  const porValor = (a, b) => (b.valor || 0) - (a.valor || 0);
+  const de = md => itens.filter(it => modo(doc, it) === md);
+  const out = [`📅 *${m.nome}*`, "", `💰 Entradas: ${brl(r.entradas)}`, ...m.entradas.filter(e => e.valor).map(e => `• ${e.nome} ${brl(e.valor)}`), "",
+    `💸 Gastos: ${brl(r.gastos)} (pago ${brl(r.pago)} · a pagar ${brl(r.aPagar)})`,
+    `${r.sobra < 0 ? "🔴 Falta prevista" : "🟢 Sobra prevista"}: ${brl(Math.abs(r.sobra))}`];
+  const secao = (titulo, l) => { if(l.length) out.push("", titulo, ...l); };
+  /* a pagar: por vencimento (sem vencimento no fim), depois maior valor */
+  const ap = de("conta").sort((a, b) => ((a.det && a.det.venc) || "9999").localeCompare((b.det && b.det.venc) || "9999") || porValor(a, b));
+  secao(`⏳ A pagar (${brl(soma(ap))}):`, ap.map(it => linha(it, it.det && it.det.venc ? " · vence " + dataBr(it.det.venc) : " · sem vencimento")));
+  const pg = de("pago").sort(porValor);
+  secao(`✅ Pagos (${brl(soma(pg))}):`, pg.map(it => linha(it)));
+  const ad = de("adiado").sort(porValor);
+  secao(`⏸️ Adiados (${brl(soma(ad))}, fora da conta):`, ad.map(it => linha(it)));
+  const cn = de("fora").sort(porValor);
+  secao(`❌ Cancelados (${brl(soma(cn))}, fora da conta):`, cn.map(it => linha(it)));
+  const pgr = {};
+  itens.filter(it => !["fora", "adiado"].includes(modo(doc, it))).forEach(it => { pgr[grupo(it)] = (pgr[grupo(it)] || 0) + (it.valor || 0); });
+  secao("📊 Por grupo:", Object.entries(pgr).sort((a, b) => b[1] - a[1]).map(([g, v]) => `• ${g} ${brl(v)}`));
+  return out.join("\n");
+}
 export function textoPossoGastar(doc, m, valor, agora){
   if(!m) return semMes(hoje(agora).mes);
   const r = resumoMes(doc, m);

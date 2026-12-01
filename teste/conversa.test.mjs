@@ -16,7 +16,8 @@ assert.deepStrictEqual(V.atalho("desfaz", ctx(d)), {desfazer: true});
 assert(/pode gastar R\$ 765,00/.test(V.atalho("Quanto posso gastar até o fim do mês?", ctx(d)).resposta));
 assert(/de R\$ 765,00 para R\$ 465,00/.test(V.atalho("posso gastar 300 num tênis?", ctx(d)).resposta));
 assert(/• Luz R\$ 200,00/.test(V.atalho("o que falta pagar?", ctx(d)).resposta));
-assert.strictEqual(V.atalho("como está novembro?", ctx(d)), null);
+assert(/^📅 \*Novembro\*/.test(V.atalho("como está novembro?", ctx(d)).resposta));   // resumo do mês: formato fixo do código, sem Claude
+assert.strictEqual(V.atalho("quanto gastei com mercado em novembro?", ctx(d)), null);   // pergunta livre continua indo ao Claude
 // status: "paguei a luz"
 let c = ctx(d), r = V.executar({acao:"status", certeza:true, alvos:[{n:1, novoStatus:"c", nome:"", valor:0, cat:"", apagar:false}]}, d, c);
 assert(r.mudou && /Luz → Concluído/.test(r.resposta) && /sobra R\$ 765,00/.test(r.resposta)); assert.strictEqual(d.meses[0].itens[0].status, "c");

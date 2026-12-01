@@ -14,6 +14,7 @@ const idNovo = p => p + "-" + Date.now().toString(36) + "-" + Math.random().toSt
 export const PREFIXO = "🤖 Assistente:";
 export const doRobo = texto => String(texto || "").trimStart().startsWith(PREFIXO);
 const norm = s => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").trim().toLowerCase();
+const MESES_PT = Object.fromEntries(["Janeiro","Fevereiro","Março","Abril","Maio","Junho","Julho","Agosto","Setembro","Outubro","Novembro","Dezembro"].map(m => [norm(m), m]));
 const AJUDA = `O que dá para pedir:
 • Lançar: "almoço 35 no pix", "mercado 42, padaria 12", foto de comprovante, áudio
 • Entrada: "caiu 1.500 da CapiHub"
@@ -54,6 +55,13 @@ export function atalho(texto, ctx){
   if(/^regras$/.test(t)) return { resposta: (ctx.regras || []).length ? "Regras aprendidas:\n" + ctx.regras.map(r => `• ${r.palavra} → ${nomeCat(ctx.doc, r.cat)}`).join("\n") : "Ainda não aprendi nenhuma regra. Elas nascem quando você corrige a categoria de um lançamento." };
   const esq = t.match(/^(?:esquece|apaga|remove|tira) a regra d[oae]s?\s+(.+)$/);
   if(esq) return { esquecerRegra: palavraDe(esq[1]) };
+  /* resumo do mês: "como está dezembro?", "dezembro", "resumo de dezembro", "como tá o mês" → formato fixo, sem Claude */
+  const rm = t.match(/^(?:(?:como (?:esta|ta)|resumo|resumo de|resumo do|mostra|ver)\s+)?(?:o mes de |o mes |mes de )?(janeiro|fevereiro|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro|o mes|este mes|esse mes|mes)$/);
+  /* só o nome do mês ("dezembro") com uma pergunta pendente é a resposta dela, não pedido de resumo */
+  if(rm && (rm[0] !== rm[1] || (!/mes$/.test(rm[1]) && !ctx.aguardando && !ctx.pergunta))){
+    const nome = /mes$/.test(rm[1]) ? C.hoje(ctx.agora).mes : MESES_PT[norm(rm[1])], m = C.mesPorNome(ctx.doc, nome);
+    return { resposta: m ? C.textoMes(ctx.doc, m) : `Ainda não existe o mês ${nome} no site.` };
+  }
   if(/^(caixinhas|minhas caixinhas|como estao (as )?(minhas )?caixinhas)$/.test(t)) return { resposta: X.textoTodas(ctx.doc) };
   if(/^(dividas|minhas dividas|como estao (as )?(minhas )?dividas|quanto (eu )?devo)$/.test(t)) return { resposta: Y.textoTodas(ctx.doc) };
   if(/^(desafios|meus desafios|como estao (os )?(meus )?desafios)$/.test(t)) return { resposta: textoDesafios(ctx.doc, ctx.agora) };
@@ -177,7 +185,7 @@ Escolha UMA ação:
 - "desafio": criar ("desafio 30 dias sem delivery" → tipo "sem", alvo = id da categoria/grupo e/ou palavra; "desafio academia 20 dias" → tipo "marcar"), marcar um dia cumprido ("fui na academia hoje" → op marcar, id do desafio, data AAAA-MM-DD), desmarcar, editar (nome, meta), encerrar, reabrir, excluir ou consultar → preencha "desafios" com uma operação por desafio pedido. "meta" em dias (0 = sem meta; -1 = não mudar). "inicio" AAAA-MM-DD ("" = hoje). Fora de "desafio": "desafios" [].
 - "cenario": simulação "e se" de renda × reserva ("se a renda cair para 5 mil a partir de janeiro, até quando a reserva aguenta?") → "cenario": renda (por mês), gasto (por mês; 0 = usar a média dos últimos meses), inicio (nome do mês em português; "" = o próximo), reserva (ids das caixinhas; [] = todas). O código faz a conta. Fora de "cenario": renda 0, gasto 0, inicio "", reserva [].
 - "resposta_duvida": a mensagem responde à DÚVIDA PENDENTE (se houver) → "itens" finais completos do lançamento original, já corrigidos com a resposta.
-- "consulta": pergunta sobre os dados → responda em "resposta", curto (WhatsApp), usando SÓ os números dos DADOS (não recalcule nada que já esteja lá; some só o que for pedido). Se não der para responder com os dados, diga.
+- "consulta": pergunta sobre os dados → responda em "resposta", curto (WhatsApp), usando SÓ os números dos DADOS (não recalcule nada que já esteja lá; some só o que for pedido). Se não der para responder com os dados, diga. Listas: SEMPRE um item por linha começando com "• " (nunca vários itens na mesma linha separados por vírgula ou "·"), com um título por seção. Nunca diga que não pode mudar o formato das respostas.
 - "conversa": cumprimento, agradecimento ou algo fora de finanças → "resposta" curta e cordial; nada muda.
 Regras dos itens:
 - destino "mes" (gasto): "mes" = nome do mês em português em que aconteceu/vence (sem dizer: o mês da mensagem). destino "entrada" (dinheiro que entra): com "mes", cat "" e status "". destino "vida": sonho, projeto, objetivo, obrigação ou tarefa que não é gasto feito, com natureza objetivo|projeto|obrigacao|atividade|despesa e "mes" "".
