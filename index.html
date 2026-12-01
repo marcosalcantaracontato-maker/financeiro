@@ -964,6 +964,9 @@
   .tCx .acoesT .tecla{width:100%}
   .tCx.nova{animation:entra var(--gentle) var(--ease-gentle)}
   .trilho .tVazio{padding:var(--e4);color:var(--tinta2)}
+  /* dívidas: quitada fica apagada embaixo; a alternância Caixinhas | Dívidas usa o estilo da .visao */
+  .tCx.quitada,.dvCard.quitada{opacity:.6}
+  .tCab .visao button,.cheio-topo .visao button{background:none;border:0;border-bottom:2px solid transparent;padding:var(--e1) 0;cursor:pointer;min-height:var(--alvo)}
   .trilho .tPe{padding:var(--e3) var(--e4);border-top:1px solid var(--tinta);display:flex;gap:var(--e2)}
   .trilho .tPe .tecla{flex:1 1 0}
   @media (prefers-reduced-motion:reduce){ .tCx.nova{animation:none!important} .tCx::before{transition:none!important} }
@@ -1084,6 +1087,7 @@
       <div class="cel"><dt>Já pago</dt><dd id="rgPago">—</dd></div>
       <div class="cel"><dt>Adiados</dt><dd><i class="farol oculto" id="farolPend" aria-hidden="true"></i><button class="atalho pend zero" id="pendTopo" type="button" title="Abrir os itens adiados">R$ 0,00</button></dd></div>
       <div class="cel celCaixas"><dt>Caixinhas</dt><dd><button class="atalho" id="rgCaixas" type="button" title="Abrir as caixinhas">R$ 0,00</button></dd></div>
+      <div class="cel celDividas oculto"><dt>Dívidas</dt><dd><button class="atalho" id="rgDividas" type="button" title="Falta pagar nas dívidas — clique para abrir">R$ 0,00</button></dd></div>
     </dl>
     <div class="barra" id="barra" role="img" aria-label="Composição das saídas por categoria"></div>
     <div class="legLinha">
@@ -1223,7 +1227,7 @@
 
 <aside class="trilho" id="trilho" aria-label="Caixinhas" data-o="7">
   <div class="tCab" id="tCab">
-    <div class="l"><h2>Caixinhas</h2><button class="tecla pri" id="tNova" type="button" title="Criar uma caixinha">Nova caixinha</button></div>
+    <div class="l"><div class="visao" id="tVista" role="group" aria-label="Mostrar no trilho"><button type="button" data-v="caixinhas" aria-pressed="true">Caixinhas</button><button type="button" data-v="dividas" aria-pressed="false">Dívidas</button></div><button class="tecla pri" id="tNova" type="button" title="Criar uma caixinha">Nova caixinha</button></div>
     <div class="tTot"><span class="tRef" id="tRef">Previsto</span><span class="num-rola" id="tTotal">R$ 0,00</span></div>
   </div>
   <div class="tLista" id="tLista"></div>
@@ -1231,12 +1235,21 @@
 </aside>
 
 <div class="cheio oculto" id="caixas" role="dialog" aria-label="Caixinhas">
-  <div class="cheio-topo"><h2>Caixinhas</h2><button class="tecla pri" id="novaCaixa" type="button">Nova caixinha</button><button class="tecla" id="fecharCaixas" type="button">Fechar</button></div>
+  <div class="cheio-topo"><h2>Caixinhas</h2><div class="visao" role="group" aria-label="Alternar painel"><button type="button" data-v="caixinhas" aria-pressed="true">Caixinhas</button><button type="button" data-v="dividas" aria-pressed="false">Dívidas</button></div><button class="tecla pri" id="novaCaixa" type="button">Nova caixinha</button><button class="tecla" id="fecharCaixas" type="button">Fechar</button></div>
   <div class="painel">
     <div class="cxResumo"><strong class="num-rola" id="cxTotal">R$ 0,00</strong><span class="rot" id="cxTotalSub"></span></div>
     <p class="rot" id="caixasRef"></p>
     <p class="nota">Dinheiro separado para um objetivo: existe, mas não entra na sobra do mês. <b>Guardar</b> cria um item de saída no mês, ligado à caixinha; <b>resgatar</b> cria uma entrada. O saldo soma os meses reais até o mês aberto — cenários não mexem nas caixinhas.</p>
     <div id="listaCaixas"></div>
+  </div>
+</div>
+
+<div class="cheio oculto" id="dividas" role="dialog" aria-label="Dívidas">
+  <div class="cheio-topo"><h2>Dívidas</h2><div class="visao" role="group" aria-label="Alternar painel"><button type="button" data-v="caixinhas" aria-pressed="false">Caixinhas</button><button type="button" data-v="dividas" aria-pressed="true">Dívidas</button></div><button class="tecla pri" id="novaDivida" type="button">Nova dívida</button><button class="tecla" id="fecharDividas" type="button">Fechar</button></div>
+  <div class="painel">
+    <div class="cxResumo"><strong class="num-rola" id="dvTotal">R$ 0,00</strong><span class="rot" id="dvTotalSub"></span></div>
+    <p class="nota">O que você deve e vai pagando aos poucos — separado das caixinhas. <b>Pagar</b> cria um item de saída no mês, ligado à dívida; <b>aumentar</b> soma ao total devido sem mexer na sobra. Em aberto ficam em cima; quitadas, embaixo.</p>
+    <div id="listaDividas"></div>
   </div>
 </div>
 
@@ -3505,6 +3518,10 @@
     rolar($("rgCaixas"), fmt(totalCaixas()));
     $("rgCaixas").title = estado.caixinhas.length ? "Previsto nas " + plural(estado.caixinhas.length, "caixinha", "caixinhas") + " até este mês — clique para abrir" : "Criar uma caixinha";
     desenharCaixas();
+    var tfDv = DV.totalFalta(estado, m.id);
+    $("rgDividas").closest(".cel").classList.toggle("oculto", tfDv < 0.005);
+    rolar($("rgDividas"), fmt(tfDv));
+    desenharDividas();
     desenharTrilho();
     document.title = (m.nome || "Orçamento") + " · " + (saldo < -0.005 ? "falta " : "sobra ") + fmt(Math.abs(saldo));
 
@@ -5987,6 +6004,11 @@
   var trilhoLarg = {}, trilhoIds = null;
   function desenharTrilho(){
     var tr = $("trilho"); if(!tr || getComputedStyle(tr).display === "none") { trilhoIds = null; return; }
+    var ehDv = vistaTrilho === "dividas";
+    Array.prototype.forEach.call($("tVista").children, function(b){ b.setAttribute("aria-pressed", String(b.dataset.v === vistaTrilho)); });
+    tr.setAttribute("aria-label", ehDv ? "Dívidas" : "Caixinhas");
+    $("tNova").textContent = ehDv ? "Nova dívida" : "Nova caixinha"; $("tNova").title = ehDv ? "Cadastrar uma dívida" : "Criar uma caixinha";
+    if(ehDv){ trilhoIds = null; desenharTrilhoDividas(); return; }
     var lista = $("tLista"), m = mes(), tot = 0;
     var ids = estado.caixinhas.map(function(c){ return c.id; });
     var antes = trilhoIds; trilhoIds = ids;
@@ -6067,6 +6089,212 @@
     });
     lista.scrollTop = rolagem;
     var tt = $("tTotal"); rolar(tt, fmt(tot));
+  }
+  /* ======================= DÍVIDAS =======================
+     Lista própria (estado.dividas), nunca misturada às caixinhas. Contas em dividas.js.
+     Pagar = item de saída num mês, ligado à dívida (item.dv). Aumentar = dv.aumentos (não mexe na sobra). */
+  var DV = window.dividasCalc;
+  var vistaTrilho = (function(){ try{ return localStorage.getItem("financeiro-trilho") === "dividas" ? "dividas" : "caixinhas"; }catch(e){ return "caixinhas"; } })();
+  function trocarVista(v){
+    vistaTrilho = v;
+    try{ localStorage.setItem("financeiro-trilho", v); }catch(e){}
+    $("trilho").querySelector(".tLista").scrollTop = 0;
+    desenharTrilho();
+  }
+  function dividaDe(did){ return achar(estado.dividas, did); }
+  function sitDv(dv){ return DV.situacao(estado, dv, mes().id); }
+  function catDivida(){ var c = null; estado.categorias.forEach(function(x){ if(!c && /quita[cç][aã]o de d[ií]vidas/i.test(x.nome)) c = x.id; }); return c; }
+  function rotuloDv(s){ return s.estado === "quitada" ? "Quitada" : s.estado === "prevista" ? "Quitação prevista" : pct(s.pago, s.total) + " pago"; }
+  function camposDivida(dv){
+    return [
+      {chave:"nome", tipo:"texto", rotulo:"Nome", valor:dv ? dv.nome : "", dica:"Nubank, empréstimo, Henrique…"},
+      {chave:"valor", tipo:"valor", rotulo:"Valor da dívida", valor:dv ? dv.valor : 0, ajuda:dv ? "Valor inicial; os aumentos ficam à parte." : "Quanto você deve hoje."},
+      {chave:"prazo", tipo:"mes", rotulo:"Quitar até (opcional)", valor:dv ? dv.prazo : "", ajuda:"Com prazo, o app calcula quanto pagar por mês."},
+      {chave:"hex", tipo:"cor", rotulo:"Cor", valor:dv ? dv.hex : DV.PAL[estado.dividas.length % DV.PAL.length]}
+    ];
+  }
+  function novaDivida(ancora, depois){
+    formulario(ancora, "Nova dívida", camposDivida(null), "Criar", function(r){
+      if(!String(r.nome).trim()){ alert("Dê um nome para a dívida."); return false; }
+      if(!(r.valor > 0)){ alert("Informe quanto você deve."); return false; }
+      var dv = DV.limpar([{id:id("dv"), nome:String(r.nome).trim(), hex:r.hex, valor:r.valor, prazo:r.prazo, criada:new Date().toISOString()}], function(){ return true; })[0];
+      estado.dividas.push(dv);
+      calcular(); gravarAgora();
+      avisoRapido("Dívida “" + dv.nome + "” cadastrada · " + fmt(dv.valor));
+      if(depois) depois(dv);
+    });
+  }
+  function ajustarDivida(ancora, dv){
+    formulario(ancora, "Ajustar “" + dv.nome + "”", camposDivida(dv), "Salvar", function(r){
+      if(!String(r.nome).trim()){ alert("O nome não pode ficar vazio."); return false; }
+      var l = DV.limpar([{id:dv.id, nome:String(r.nome).trim(), hex:r.hex || dv.hex, valor:r.valor, prazo:r.prazo, criada:dv.criada}], function(){ return true; })[0];
+      dv.nome = l.nome; dv.hex = l.hex; dv.valor = l.valor; dv.prazo = l.prazo;
+      desenharLinhas(); calcular(); gravarAgora();
+    });
+  }
+  function pagarDivida(ancora, dv){
+    var s = sitDv(dv);
+    formulario(ancora, "Pagar “" + dv.nome + "”", [
+      {chave:"valor", tipo:"valor", rotulo:"Valor", valor:0, ajuda:"Sai da sobra do mês. Falta pagar: " + fmt(Math.max(0, s.previstoFalta)) + "."},
+      {chave:"mes", tipo:"select", rotulo:"Em qual mês", valor:mes().id, opcoes:opcoesMeses()},
+      {chave:"st", tipo:"select", rotulo:"Situação", valor:"pago", opcoes:[["pago","Já paguei"],["conta","Vou pagar (a pagar)"]]},
+      {chave:"repetir", tipo:"check", rotulo:"Repetir nos meses seguintes do mesmo tipo", valor:false}
+    ], "Pagar", function(r){
+      if(!(r.valor > 0)){ alert("Informe um valor maior que zero."); return false; }
+      var alvo = achar(estado.meses, r.mes); if(!alvo) return false;
+      var lista = [alvo];
+      if(r.repetir){ var k = estado.meses.indexOf(alvo); estado.meses.forEach(function(x, j){ if(j > k && x.tipo === alvo.tipo) lista.push(x); }); }
+      var feitos = [];
+      lista.forEach(function(x, j){
+        var it = {nome:"Pagamento da dívida " + dv.nome, valor:r.valor, cat:catDivida(), status:statusPara(j === 0 ? r.st : "conta"), dv:dv.id};
+        x.itens.push(it); feitos.push({m:x, it:it});
+      });
+      desenharLinhas(); calcular(); gravarAgora();
+      avisoRapido(fmt(r.valor) + " pago em “" + dv.nome + "”" + (feitos.length > 1 ? " · " + plural(feitos.length, "mês", "meses") : ""), {rotulo:"Desfazer", tempo:6000, acao:function(){
+        feitos.forEach(function(f){ var i = f.m.itens.indexOf(f.it); if(i > -1) f.m.itens.splice(i, 1); });
+        desenharLinhas(); calcular(); gravarAgora();
+      }});
+    });
+  }
+  function aumentarDivida(ancora, dv){
+    if(!opcoesMesesReais().length){ alert("Aumentos precisam de um mês real."); return; }
+    formulario(ancora, "Aumentar “" + dv.nome + "”", [
+      {chave:"valor", tipo:"valor", rotulo:"Valor", valor:0, ajuda:"Soma ao total devido. Não mexe na sobra do mês."},
+      {chave:"mes", tipo:"select", rotulo:"Em qual mês (para o histórico)", valor:mesRealPadrao(), opcoes:opcoesMesesReais()}
+    ], "Aumentar", function(r){
+      if(!(r.valor > 0)){ alert("Informe um valor maior que zero."); return false; }
+      comDesfazer("“" + dv.nome + "” aumentou " + fmt(r.valor), function(){ dv.aumentos.push({mes:r.mes, valor:r.valor}); });
+    });
+  }
+  function excluirDivida(dv){
+    var n = 0;
+    estado.meses.forEach(function(m){ m.itens.forEach(function(it){ if(it.dv === dv.id) n++; }); });
+    var txt = 'Excluir a dívida "' + dv.nome + '"?';
+    if(n) txt += "\n\n" + plural(n, "lançamento continua", "lançamentos continuam") + " nos meses, só deixa" + (n === 1 ? "" : "m") + " de estar ligado" + (n === 1 ? "" : "s") + " a ela.";
+    if(!confirm(txt)) return;
+    comDesfazer("Dívida “" + dv.nome + "” excluída", function(){
+      estado.meses.forEach(function(m){ m.itens.forEach(function(it){ if(it.dv === dv.id) delete it.dv; }); });
+      estado.dividas.splice(estado.dividas.indexOf(dv), 1);
+    });
+  }
+  /* trilho: um cartão por dívida, em aberto em cima */
+  function desenharTrilhoDividas(){
+    var lista = $("tLista"), rolagem = lista.scrollTop;
+    $("tRef").textContent = "Falta pagar";
+    lista.textContent = "";
+    if(!estado.dividas.length){
+      var p = document.createElement("p"); p.className = "tVazio";
+      p.textContent = "Nenhuma dívida. Cadastre o que você deve — cartão, empréstimo — e vá abatendo mês a mês.";
+      var bc = document.createElement("button"); bc.type = "button"; bc.className = "tecla"; bc.textContent = "Cadastrar a primeira";
+      bc.addEventListener("click", function(e){ e.stopPropagation(); novaDivida(bc); });
+      p.append(document.createElement("br"), document.createElement("br"), bc);
+      lista.appendChild(p);
+    }
+    DV.ordenar(estado, estado.dividas).forEach(function(dv){
+      var s = sitDv(dv);
+      var d = document.createElement("div"); d.className = "tCx" + (s.estado === "quitada" ? " quitada" : ""); d.dataset.dv = dv.id; d.style.setProperty("--c", dv.hex);
+      var l1 = document.createElement("div"); l1.className = "l1";
+      var nm = document.createElement("button"); nm.type = "button"; nm.className = "nomeT"; nm.textContent = dv.nome; nm.title = "Abrir “" + dv.nome + "” no painel";
+      nm.addEventListener("click", function(){ abrirDividas(dv.id); });
+      var sal = document.createElement("span"); sal.className = "salT"; sal.textContent = fmt(Math.max(0, s.falta));
+      l1.append(document.createElement("i"), nm, sal); d.appendChild(l1);
+      d.appendChild(barraDv(s));
+      var ml = document.createElement("div"); ml.className = "meta";
+      var a = document.createElement("span"), b = document.createElement("span");
+      a.textContent = rotuloDv(s); if(s.estado === "quitada") a.className = "ok";
+      b.textContent = "de " + fmt(s.total);
+      ml.append(a, b); d.appendChild(ml);
+      var lp = linhaPrazoDv(dv, s); if(lp) d.appendChild(lp);
+      var ac = document.createElement("div"); ac.className = "acoesT";
+      [["Pagar…", pagarDivida], ["Aumentar…", aumentarDivida]].forEach(function(x){
+        var bt = document.createElement("button"); bt.type = "button"; bt.className = "tecla"; bt.textContent = x[0];
+        bt.addEventListener("click", function(e){ e.stopPropagation(); x[1](bt, dv); });
+        ac.appendChild(bt);
+      });
+      d.appendChild(ac);
+      lista.appendChild(d);
+    });
+    lista.scrollTop = rolagem;
+    $("tTotal").textContent = fmt(DV.totalFalta(estado, mes().id));
+  }
+  function barraDv(s){
+    var pc = s.total > 0 ? Math.max(0, Math.min(100, s.pago / s.total * 100)) : 100;
+    var prog = document.createElement("div"); prog.className = "prog"; prog.setAttribute("role", "progressbar");
+    prog.setAttribute("aria-valuemin", "0"); prog.setAttribute("aria-valuemax", "100"); prog.setAttribute("aria-valuenow", String(Math.round(pc)));
+    var bar = document.createElement("i"); bar.style.width = pc + "%"; prog.appendChild(bar);
+    return prog;
+  }
+  function linhaPrazoDv(dv, s){
+    if(s.estado !== "aberta" || !dv.prazo) return null;
+    var n = mesesAtePrazo(dv.prazo), l = document.createElement("div"); l.className = "meta";
+    var c1 = document.createElement("span"), c2 = document.createElement("span");
+    c1.textContent = nomePrazo(dv.prazo) + " · " + plural(Math.max(n, 0), "mês", "meses");
+    if(n > 0) c2.textContent = fmt(s.previstoFalta / n) + "/mês"; else { c2.className = "alerta"; c2.textContent = "prazo passou"; }
+    l.append(c1, c2); return l;
+  }
+  /* painel completo */
+  var dvAbertas = {};
+  function abrirDividas(foco){
+    abrirTela("dividas");
+    desenharDividas();
+    if(foco){ var el = document.querySelector('#listaDividas [data-dv="' + (window.CSS && CSS.escape ? CSS.escape(foco) : foco) + '"]'); if(el) el.scrollIntoView({block:"center"}); }
+  }
+  function desenharDividas(){
+    if(!telaAberta("dividas")) return;
+    var alvo = $("listaDividas"), pago = 0;
+    estado.dividas.forEach(function(dv){ pago += sitDv(dv).pago; });
+    $("dvTotal").textContent = fmt(DV.totalFalta(estado, mes().id));
+    $("dvTotalSub").textContent = "falta pagar · já pago " + fmt(pago);
+    alvo.textContent = "";
+    if(!estado.dividas.length){
+      var p = document.createElement("p"); p.className = "cxVazio";
+      p.textContent = "Nenhuma dívida cadastrada.";
+      alvo.appendChild(p); return;
+    }
+    DV.ordenar(estado, estado.dividas).forEach(function(dv){ alvo.appendChild(blocoDivida(dv, sitDv(dv))); });
+  }
+  function blocoDivida(dv, s){
+    var d = document.createElement("div"); d.className = "cx dvCard" + (s.estado === "quitada" ? " quitada" : ""); d.dataset.dv = dv.id; d.style.setProperty("--c", dv.hex);
+    var l1 = document.createElement("div"); l1.className = "l1";
+    var chip = document.createElement("i"); chip.className = "chipSub";
+    var nm = document.createElement("strong"); nm.className = "nomeCx"; nm.textContent = dv.nome; nm.style.borderBottom = "0";
+    var sal = document.createElement("span"); sal.className = "cxSaldo"; sal.textContent = fmt(Math.max(0, s.falta));
+    l1.append(chip, nm, sal); d.appendChild(l1);
+    d.appendChild(barraDv(s));
+    var det = document.createElement("div"); det.className = "det";
+    function par(rot, v, cls){ var sp = document.createElement("span"); if(cls) sp.className = cls; sp.append(document.createTextNode(rot + " ")); var b = document.createElement("b"); b.textContent = v; sp.appendChild(b); det.appendChild(sp); }
+    if(s.estado === "quitada"){ var ok = document.createElement("span"); ok.className = "ok"; ok.textContent = "Quitada · " + fmt(s.total); det.appendChild(ok); }
+    else par(rotuloDv(s) + " · falta", fmt(s.falta));
+    par("Total", fmt(s.total));
+    par("Já pago", fmt(s.pago));
+    if(s.aPagar > 0.005) par("A pagar", fmt(s.aPagar));
+    if(s.aumentos > 0.005) par("Aumentos", fmt(s.aumentos));
+    var lp = linhaPrazoDv(dv, s); if(lp) par(lp.firstChild.textContent + " · pagar", lp.lastChild.textContent);
+    d.appendChild(det);
+    var ac = document.createElement("div"); ac.className = "acoes igual";
+    function tecla(txt, fn, cls){ var b = document.createElement("button"); b.type = "button"; b.className = "tecla" + (cls ? " " + cls : ""); b.textContent = txt; b.addEventListener("click", function(e){ e.stopPropagation(); fn(b); }); ac.appendChild(b); return b; }
+    tecla("Pagar…", function(b){ pagarDivida(b, dv); });
+    tecla("Aumentar…", function(b){ aumentarDivida(b, dv); });
+    tecla("Ajustar…", function(b){ ajustarDivida(b, dv); });
+    var bl = tecla("Lançamentos · " + s.meses.length, function(){ dvAbertas[dv.id] = !dvAbertas[dv.id]; desenharDividas(); });
+    bl.setAttribute("aria-expanded", String(!!dvAbertas[dv.id]));
+    tecla("Excluir…", function(){ excluirDivida(dv); }, "perigo");
+    d.appendChild(ac);
+    if(dvAbertas[dv.id]){
+      var t = document.createElement("table"); t.className = "lanc";
+      var h = document.createElement("tr");
+      ["Mês","Pago","A pagar","Aumento","Falta"].forEach(function(x){ var th = document.createElement("th"); th.textContent = x; h.appendChild(th); });
+      var th0 = document.createElement("thead"); th0.appendChild(h); t.appendChild(th0);
+      var tb = document.createElement("tbody"), falta = dv.valor;
+      function linhaL(cels){ var tr = document.createElement("tr"); cels.forEach(function(v){ var td = document.createElement("td"); td.textContent = v; tr.appendChild(td); }); tb.appendChild(tr); }
+      linhaL(["Valor inicial", "", "", "", fmt(falta)]);
+      s.meses.forEach(function(x){
+        falta += x.aumento - x.pago;
+        linhaL([x.m.nome || "Sem nome", x.pago ? fmt(x.pago) : "·", x.aPagar ? fmt(x.aPagar) : "·", x.aumento ? "+" + fmt(x.aumento) : "·", fmt(Math.max(0, falta))]);
+      });
+      t.appendChild(tb); d.appendChild(t);
+    }
+    return d;
   }
   /* ---------- ações em lote: marcar vários lançamentos do mês e guardar em caixinha ou criar caixinhas ---------- */
   var selecao = null, selMes = null, selUlt = null;
@@ -6263,8 +6491,23 @@
     if(e.key !== "Escape" || !selecao || popAberto || document.querySelector(".cheio:not(.oculto)")) return;
     sairSelecao();
   }, true);
-  $("tNova").addEventListener("click", function(e){ e.stopPropagation(); novaCaixa(this); });
-  $("tPainel").addEventListener("click", function(){ abrirCaixas(); });
+  $("tNova").addEventListener("click", function(e){ e.stopPropagation(); if(vistaTrilho === "dividas") novaDivida(this); else novaCaixa(this); });
+  $("tPainel").addEventListener("click", function(){ if(vistaTrilho === "dividas") abrirDividas(); else abrirCaixas(); });
+  $("tVista").addEventListener("click", function(e){ var b = e.target.closest("button[data-v]"); if(b) trocarVista(b.dataset.v); });
+  /* alternância no painel completo: fecha um, abre o outro (e o trilho acompanha) */
+  Array.prototype.forEach.call(document.querySelectorAll("#caixas .visao, #dividas .visao"), function(g){
+    g.addEventListener("click", function(e){
+      var b = e.target.closest("button[data-v]"); if(!b || b.getAttribute("aria-pressed") === "true") return;
+      var foco = focoAntesDaTela;
+      fecharTela(b.dataset.v === "dividas" ? "caixas" : "dividas");
+      if(b.dataset.v === "dividas") abrirDividas(); else abrirCaixas();
+      focoAntesDaTela = foco;
+      trocarVista(b.dataset.v);
+    });
+  });
+  $("rgDividas").addEventListener("click", function(){ abrirDividas(); });
+  $("fecharDividas").addEventListener("click", function(){ fecharTela("dividas"); });
+  $("novaDivida").addEventListener("click", function(e){ e.stopPropagation(); novaDivida(this); });
   if(window.matchMedia){ var mqT = window.matchMedia("(min-width:1280px)"); (mqT.addEventListener ? mqT.addEventListener("change", desenharTrilho) : mqT.addListener(desenharTrilho)); }
   $("rgCaixas").addEventListener("click", function(){ abrirCaixas(); });
   $("fecharCaixas").addEventListener("click", function(){ fecharTela("caixas"); });
@@ -6449,6 +6692,7 @@
       if(telaAberta("ajustes")){ fecharTela("ajustes"); return; }
       if(telaAberta("atalhos")){ fecharTela("atalhos"); return; }
       if(telaAberta("caixas")){ fecharTela("caixas"); return; }
+      if(telaAberta("dividas")){ fecharTela("dividas"); return; }
     }
     if(e.key === "/" && !e.ctrlKey && !e.metaKey && !e.altKey){
       var el0 = document.activeElement;

@@ -61,5 +61,50 @@ d0 = await p.evaluate(() => { const d = orcamentoApp.dados(); return d.meses.fin
 assert.strictEqual(d0.find(i => i.nome === "Pag Nubank").dv, "dvA");     // a parcela do mês seguinte nasce ligada
 console.log("dividas (dados): ok");
 
+
+// ---------- site: tela ----------
+await p.setViewportSize({width:1400, height:900});   // trilho só aparece em tela larga
+await p.evaluate(() => { const d = orcamentoApp.dados(), m = d.meses.find(x => x.id === d.ativo);
+  d.dividas = []; d.caixinhas = [{id:"cxV", nome:"Viagem", hex:"#123456", meta:0, prazo:"", inicial:0}];
+  d.meses = [m]; m.entradas = [{nome:"Salário", valor:5000}]; m.itens = [{nome:"", valor:0, cat:null, status:null}]; orcamentoApp.aplicar(d); });
+await abrir();
+const sobra = () => p.evaluate(() => { const d = orcamentoApp.dados(), m = d.meses.find(x => x.id === d.ativo); return m.itens.reduce((s, i) => s + i.valor, 0); });
+await p.click("#tVista button[data-v=dividas]");
+assert.strictEqual((await p.textContent("#tNova")).trim(), "Nova dívida");
+assert.strictEqual(await p.locator("#tLista .tCx").count(), 0);          // caixinha Viagem não aparece em Dívidas
+await p.click("#tNova"); await p.locator(".pop").getByLabel("Nome", {exact:true}).fill("Nubank"); await p.locator(".pop").getByLabel("Valor da dívida").fill("7000");
+await p.click("button.forte:text('Criar')");
+await p.waitForFunction(() => /Nubank/.test(document.getElementById("tLista").innerText));
+assert(/7\.000,00/.test(await p.textContent("#tTotal")));
+await p.click("#tLista .tCx button:text('Pagar…')"); await p.locator(".pop").getByLabel("Valor").first().fill("500"); await p.click("button.forte:text('Pagar')");
+let it = await p.evaluate(() => { const d = orcamentoApp.dados(), m = d.meses.find(x => x.id === d.ativo); const i = m.itens.find(x => x.dv);
+  const c = d.categorias.find(c => c.id === i.cat); return {nome:i.nome, valor:i.valor, cat:c && c.nome, modo:d.status.find(s => s.id === i.status).modo}; });
+assert.deepStrictEqual(it, {nome:"Pagamento da dívida Nubank", valor:500, cat:"Quitação de Dívidas", modo:"pago"});
+assert.strictEqual(await sobra(), 500);                                     // pagamento sai da sobra
+await p.click("#tLista .tCx button:text('Aumentar…')"); await p.locator(".pop").getByLabel("Valor").first().fill("1000"); await p.click("button.forte:text('Aumentar')");
+await p.waitForFunction(() => /7\.500,00/.test(document.getElementById("tTotal").innerText));
+assert.strictEqual(await sobra(), 500);                                     // aumento não mexe na sobra
+assert(/7\.500,00/.test(await p.textContent("#rgDividas")));               // régua
+assert.strictEqual(await p.locator(".celDividas.oculto").count(), 0);
+// uma dívida nova e pequena, quitada: vai para baixo da Nubank
+await p.click("#tNova"); await p.locator(".pop").getByLabel("Nome", {exact:true}).fill("Loja"); await p.locator(".pop").getByLabel("Valor da dívida").fill("100"); await p.click("button.forte:text('Criar')");
+await p.waitForFunction(() => /Loja/.test(document.getElementById("tLista").innerText));
+assert.deepStrictEqual(await p.$$eval("#tLista .tCx .nomeT", l => l.map(x => x.textContent)), ["Loja", "Nubank"]);   // mais nova em cima
+await p.click("#tLista .tCx:has-text('Loja') button:text('Pagar…')"); await p.locator(".pop").getByLabel("Valor").first().fill("100"); await p.click("button.forte:text('Pagar')");
+await p.waitForFunction(() => /quitada/i.test(document.getElementById("tLista").innerText));
+assert.deepStrictEqual(await p.$$eval("#tLista .tCx .nomeT", l => l.map(x => x.textContent)), ["Nubank", "Loja"]);   // quitada embaixo
+// painel completo: mesma alternância, histórico e excluir
+await p.click("#tPainel"); await p.waitForSelector("#dividas:not(.oculto)");
+await p.click("#dividas .dvCard:has-text('Loja') button:text('Excluir…')");
+await p.waitForFunction(() => !/Loja/.test(document.getElementById("listaDividas").innerText));
+assert.strictEqual(await p.evaluate(() => orcamentoApp.dados().meses[0].itens.filter(i => i.nome === "Pagamento da dívida Loja" && !i.dv).length), 1);   // lançamento fica, sem ligação
+await p.click("#dividas .visao button[data-v=caixinhas]"); await p.waitForSelector("#caixas:not(.oculto)");
+assert(await p.isHidden("#dividas"));
+await p.keyboard.press("Escape");
+// voltar para Caixinhas no trilho
+await p.click("#tVista button[data-v=caixinhas]");
+assert.deepStrictEqual(await p.$$eval("#tLista .tCx .nomeT", l => l.map(x => x.textContent)), ["Viagem"]);
+console.log("dividas (tela): ok");
+
 assert.deepStrictEqual(erros, []);
 await b.close();
