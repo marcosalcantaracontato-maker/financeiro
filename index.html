@@ -882,8 +882,8 @@
     .passos{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:var(--e3)}
   }
   .ferramentas .tecla:disabled{opacity:.55;cursor:default;transform:none}
-  @media (min-width:1280px){ #fCaixas{display:none} }
-  .ferramentas #fCaixas .v{font-weight:500;margin-left:var(--e1)}
+  @media (min-width:1280px){ #fCaixas,#fDividas{display:none} }   /* tela larga: o trilho mostra os dois totais */
+  .ferramentas #fCaixas .v,.ferramentas #fDividas .v{font-weight:500;margin-left:var(--e1)}
   /* tela larga: as ferramentas ocupam o vazio à direita do saldo, no topo fixo */
   @media (min-width:900px){
     .juiz{flex-wrap:nowrap;align-items:flex-end}
@@ -1086,9 +1086,7 @@
       <div class="cel"><dt>Saídas</dt><dd id="resumo"><span id="resumoV">R$ 0,00</span><span class="sub" id="resumoSub"></span></dd></div>
       <div class="cel"><dt>Já pago</dt><dd id="rgPago">—</dd></div>
       <div class="cel"><dt>Adiados</dt><dd><i class="farol oculto" id="farolPend" aria-hidden="true"></i><button class="atalho pend zero" id="pendTopo" type="button" title="Abrir os itens adiados">R$ 0,00</button></dd></div>
-      <div class="cel celCaixas"><dt>Caixinhas</dt><dd><button class="atalho" id="rgCaixas" type="button" title="Abrir as caixinhas">R$ 0,00</button></dd></div>
-      <div class="cel celDividas oculto"><dt>Dívidas</dt><dd><button class="atalho" id="rgDividas" type="button" title="Falta pagar nas dívidas — clique para abrir">R$ 0,00</button></dd></div>
-    </dl>
+      <div class="cel celCaixas"><dt>Caixinhas</dt><dd><button class="atalho" id="rgCaixas" type="button" title="Abrir as caixinhas">R$ 0,00</button></dd></div>    </dl>
     <div class="barra" id="barra" role="img" aria-label="Composição das saídas por categoria"></div>
     <div class="legLinha">
       <div class="visao oculto" id="visao" role="group" aria-label="Barra e legenda por"><button type="button" data-v="grupo">Grupos</button><button type="button" data-v="categoria">Categorias</button></div>
@@ -1099,6 +1097,7 @@
       <button class="tecla" id="fAgrupar" type="button" title="Ordenar os itens do mês por grupo e categoria">Ordenar…</button>
       <button class="tecla" id="fComparar" type="button" title="Ver todos os meses lado a lado">Comparar</button>
       <button class="tecla" id="fCaixas" type="button">Caixinhas</button>
+      <button class="tecla" id="fDividas" type="button" title="Falta pagar nas dívidas — clique para abrir">Dívidas</button>
       <button class="tecla" id="fAjustes" type="button" title="Criar, renomear e colorir categorias e status">Categorias…</button>
       <button class="tecla" id="fSelecionar" type="button" title="Marcar vários lançamentos e guardar em caixinha ou criar caixinhas de uma vez">Marcar vários…</button>
     </div>
@@ -3535,8 +3534,7 @@
     $("rgCaixas").title = estado.caixinhas.length ? "Previsto nas " + plural(estado.caixinhas.length, "caixinha", "caixinhas") + " até este mês — clique para abrir" : "Criar uma caixinha";
     desenharCaixas();
     var tfDv = DV.totalFalta(estado, m.id);
-    $("rgDividas").closest(".cel").classList.toggle("oculto", tfDv < 0.005);
-    rolar($("rgDividas"), fmt(tfDv));
+    var fd = $("fDividas"); fd.textContent = "Dívidas"; var fdv = document.createElement("span"); fdv.className = "v"; fdv.textContent = "· " + fmt(tfDv); fd.appendChild(fdv);
     desenharDividas();
     desenharTrilho();
     document.title = (m.nome || "Orçamento") + " · " + (saldo < -0.005 ? "falta " : "sobra ") + fmt(Math.abs(saldo));
@@ -6535,7 +6533,7 @@
       trocarVista(b.dataset.v);
     });
   });
-  $("rgDividas").addEventListener("click", function(){ abrirDividas(); });
+  $("fDividas").addEventListener("click", function(){ abrirDividas(); });
   $("fecharDividas").addEventListener("click", function(){ fecharTela("dividas"); });
   $("novaDivida").addEventListener("click", function(e){ e.stopPropagation(); novaDivida(this); });
   if(window.matchMedia){ var mqT = window.matchMedia("(min-width:1280px)"); (mqT.addEventListener ? mqT.addEventListener("change", desenharTrilho) : mqT.addListener(desenharTrilho)); }

@@ -84,8 +84,11 @@ assert.strictEqual(await sobra(), 500);                                     // p
 await p.click("#tLista .tCx button:text('Aumentar…')"); await p.locator(".pop").getByLabel("Valor").first().fill("1000"); await p.click("button.forte:text('Aumentar')");
 await p.waitForFunction(() => /7\.500,00/.test(document.getElementById("tTotal").innerText));
 assert.strictEqual(await sobra(), 500);                                     // aumento não mexe na sobra
-assert(/7\.500,00/.test(await p.textContent("#rgDividas")));               // régua
-assert.strictEqual(await p.locator(".celDividas.oculto").count(), 0);
+assert.strictEqual(await p.locator(".regua .celDividas").count(), 0);   // régua continua com 4 células (não quebra)
+await p.setViewportSize({width:1000, height:900});   // sem trilho: o botão "Dívidas · total" aparece ao lado de "Caixinhas"
+assert(/Dívidas.*7\.500,00/.test(await p.textContent("#fDividas")) && await p.isVisible("#fDividas"));
+await p.setViewportSize({width:1400, height:900});
+assert(await p.isHidden("#fDividas"));
 // uma dívida nova e pequena, quitada: vai para baixo da Nubank
 await p.click("#tNova"); await p.locator(".pop").getByLabel("Nome", {exact:true}).fill("Loja"); await p.locator(".pop").getByLabel("Valor da dívida").fill("100"); await p.click("button.forte:text('Criar')");
 await p.waitForFunction(() => /Loja/.test(document.getElementById("tLista").innerText));
