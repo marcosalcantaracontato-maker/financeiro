@@ -36,7 +36,7 @@ export function operar(doc, o, ctx){
     const dv = D.limpar([{ id: ctx.idNovo("dv"), nome, valor: v, prazo: prazoOk(o.prazo) ? o.prazo : "", criada: new Date().toISOString() }], () => true)[0];
     dv.hex = D.PAL[dvs(doc).length % D.PAL.length];
     dvs(doc).push(dv);
-    return { mudou: true, resposta: `💳 Dívida cadastrada: ${texto(doc, dv)}` };
+    return { mudou: true, resposta: `Dívida cadastrada: ${texto(doc, dv)}` };
   }
   const dv = porId(o.dv);
   if(!dv) return { mudou: false, resposta: "❓ Qual dívida? Tenho: " + (dvs(doc).map(x => x.nome).join(", ") || "nenhuma") };
