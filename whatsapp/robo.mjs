@@ -2,7 +2,7 @@
 // lê o grupo do convite em WHATSAPP_CONVITE e conversa por lá: lança, confirma, corrige, muda status, pergunta
 // dúvidas e responde consultas sobre os dados do site (whatsapp/conversa.mjs decide; este arquivo é o WhatsApp).
 // Cada mensagem vira uma linha em "mensagens" (o id dela é a chave): nunca é tratada duas vezes.
-import makeWASocket, { useMultiFileAuthState, DisconnectReason, downloadMediaMessage, fetchLatestBaileysVersion, Browsers, getContentType } from "@whiskeysockets/baileys";
+import makeWASocket, { useMultiFileAuthState, DisconnectReason, downloadMediaMessage, fetchLatestBaileysVersion, fetchLatestWaWebVersion, Browsers, getContentType } from "@whiskeysockets/baileys";
 import QRCode from "qrcode";
 import pino from "pino";
 import { readFileSync, writeFileSync, existsSync, mkdirSync, appendFileSync } from "fs";
@@ -274,7 +274,9 @@ async function fimDoAtraso(){
 let qrAberto = false, conectado = false;
 async function conectar(){
   const { state, saveCreds } = await useMultiFileAuthState(path.join(AQUI, "sessao"));
-  const { version } = await fetchLatestBaileysVersion().catch(() => ({}));
+  /* a versão do WhatsApp Web de verdade; a lista do Baileys atrasa e o WhatsApp recusa versão velha com 405 (30/11/2026) */
+  const { version } = await fetchLatestWaWebVersion().catch(() => fetchLatestBaileysVersion()).catch(() => ({}));
+  log("conectando com a versão " + (version ? version.join(".") : "padrão do Baileys"));
   const sock = makeWASocket({ auth: state, version, browser: Browsers.windows("Financeiro"), logger: pino({ level: "silent" }), syncFullHistory: false, markOnlineOnConnect: false });
   enviar = async (texto, citar) => {
     const e = lerEstado(); if(!e.grupo || !conectado) return null;
