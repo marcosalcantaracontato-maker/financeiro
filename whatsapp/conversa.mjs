@@ -4,6 +4,7 @@
 import { createRequire } from "module";
 import * as C from "./contas.mjs";
 import * as X from "./caixas.mjs";
+import * as Y from "./dividas.mjs";
 const L = createRequire(import.meta.url)("../lancar.js");
 const T = createRequire(import.meta.url)("../tetos.js");
 const D = createRequire(import.meta.url)("../desafios.js");
@@ -19,6 +20,7 @@ const AJUDA = `O que dá para pedir:
 • Status: "paguei a luz", "adia a academia", "cancela o Spotify"
 • Parcelado/fixo: "tênis 300 em 3x", "internet 99 todo mês dia 10"
 • Caixinhas: "guarda 200 na viagem", "tira 50 da reserva", "passa 100 da reserva pra viagem", "cria a caixinha Carro com meta de 20 mil", "caixinhas"
+• Dívidas: "cadastra a dívida Nubank de 7 mil", "paguei 500 do Nubank", "a dívida do Nubank subiu 1000", "dívidas"
 • Corrigir: "muda o almoço para 38", "era Transporte", "apaga o último", ou "desfaz"
 • Tetos: "teto de Despesas Pessoais 10%", "tetos", "tira o teto de Lazer"
 • Desafios: "desafio 30 dias sem delivery", "desafio academia 20 dias", "fui na academia hoje", "desafios"
@@ -42,6 +44,7 @@ export function atalho(texto, ctx){
     if((resp === "sim" || resp === "nao") && ctx.pergunta.tipo === "desafioDia") return { acao: { acao: "desafioDia", resp } };
     if(resp !== null && ctx.pergunta.tipo === "excluirDesafio") return resp === "sim" ? { acao: { acao: "desafio", desafio: { op: "excluir", id: ctx.pergunta.id } }, confirmado: true } : { resposta: "Ok, não excluí.", limparPergunta: true };
     if(resp !== null && ctx.pergunta.tipo === "excluirCx") return resp === "sim" ? { acao: { acao: "caixinha", caixa: { op: "excluir", cx: ctx.pergunta.cx } }, confirmado: true } : { resposta: "Ok, não excluí.", limparPergunta: true };
+    if(resp !== null && ctx.pergunta.tipo === "excluirDv") return resp === "sim" ? { acao: { acao: "divida", divida: { op: "excluir", dv: ctx.pergunta.dv } }, confirmado: true } : { resposta: "Ok, não excluí.", limparPergunta: true };
   }
   const ob = String(texto || "").trim().match(/^obs\s*:\s*([\s\S]+)$/i);
   if(ob) return { nota: ob[1].trim() };
@@ -52,6 +55,7 @@ export function atalho(texto, ctx){
   const esq = t.match(/^(?:esquece|apaga|remove|tira) a regra d[oae]s?\s+(.+)$/);
   if(esq) return { esquecerRegra: palavraDe(esq[1]) };
   if(/^(caixinhas|minhas caixinhas|como estao (as )?(minhas )?caixinhas)$/.test(t)) return { resposta: X.textoTodas(ctx.doc) };
+  if(/^(dividas|minhas dividas|como estao (as )?(minhas )?dividas|quanto (eu )?devo)$/.test(t)) return { resposta: Y.textoTodas(ctx.doc) };
   if(/^(desafios|meus desafios|como estao (os )?(meus )?desafios)$/.test(t)) return { resposta: textoDesafios(ctx.doc, ctx.agora) };
   if(/^(tetos|meus tetos|como estao (os )?(meus )?tetos)$/.test(t)) return { resposta: textoTetos(ctx.doc, C.mesAtual(ctx.doc, ctx.agora), ctx.agora) };
   const rp = rapido(texto, ctx);
@@ -78,7 +82,7 @@ export function rapido(texto, ctx){
   const valor = Number(m[2].replace(/\.(?=\d{3}(\D|$))/g, "").replace(",", "."));
   if(!pago || !(valor > 0)) return null;
   const nome = m[1].trim();
-  return { destino: "mes", nome: nome.charAt(0).toUpperCase() + nome.slice(1), valor, mes: C.hoje(ctx.agora).mes, cat: regra.cat, status: pago.id, venc: "", natureza: "", descricao: m[3] ? m[3].toLowerCase() : "", parcelas: 1, freq: "", cx: "" };
+  return { destino: "mes", nome: nome.charAt(0).toUpperCase() + nome.slice(1), valor, mes: C.hoje(ctx.agora).mes, cat: regra.cat, status: pago.id, venc: "", natureza: "", descricao: m[3] ? m[3].toLowerCase() : "", parcelas: 1, freq: "", cx: "", dv: "" };
 }
 
 /* ---------- desafios (desafios.js; o mesmo cálculo do site) ---------- */
@@ -141,8 +145,10 @@ export function linhas(doc, agora){
 const ITEM = { type: "object", required: ["destino", "nome", "valor", "mes", "cat", "status", "venc", "natureza", "descricao"], properties: {
   destino: { enum: ["mes", "entrada", "vida"] }, nome: { type: "string" }, valor: { type: "number" }, mes: { type: "string" }, cat: { type: "string" },
   status: { type: "string" }, venc: { type: "string" }, natureza: { type: "string" }, descricao: { type: "string" },
-  parcelas: { type: "integer" }, freq: { type: "string" }, cx: { type: "string" }, data: { type: "string" } } };
-ITEM.required.push("parcelas", "freq", "cx", "data");
+  parcelas: { type: "integer" }, freq: { type: "string" }, cx: { type: "string" }, dv: { type: "string" }, data: { type: "string" } } };
+ITEM.required.push("parcelas", "freq", "cx", "dv", "data");
+const DIVIDA = { type: "object", required: ["op", "dv", "nome", "valor", "prazo"], properties: {
+  op: { enum: ["", "criar", "editar", "aumentar", "excluir", "consultar"] }, dv: { type: "string" }, nome: { type: "string" }, valor: { type: "number" }, prazo: { type: "string" } } };
 const CAIXA = { type: "object", required: ["op", "cx", "nome", "meta", "prazo", "inicial", "mae", "grupo", "para", "valor", "origem"], properties: {
   origem: { enum: ["", "novo", "geral"] },
   op: { enum: ["", "criar", "editar", "excluir", "transferir", "consultar"] }, cx: { type: "string" }, nome: { type: "string" }, meta: { type: "number" },
@@ -152,8 +158,8 @@ const DESAFIO = { type: "object", required: ["op", "id", "nome", "tipo", "alvo",
   op: { enum: ["", "criar", "editar", "marcar", "desmarcar", "encerrar", "reabrir", "excluir", "consultar"] }, id: { type: "string" }, nome: { type: "string" },
   tipo: { enum: ["", "sem", "marcar"] }, alvo: { type: "string" }, palavra: { type: "string" }, meta: { type: "integer" }, inicio: { type: "string" }, data: { type: "string" } } };
 const CENARIO = { type: "object", required: ["renda", "gasto", "inicio", "reserva"], properties: { renda: { type: "number" }, gasto: { type: "number" }, inicio: { type: "string" }, reserva: { type: "array", items: { type: "string" } } } };
-export const ESQUEMA = JSON.stringify({ type: "object", required: ["acao", "itens", "alvos", "caixas", "tetos", "desafios", "cenario", "resposta", "certeza", "duvida", "conteudo"], properties: {
-  acao: { enum: ["lancar", "status", "corrigir", "caixinha", "teto", "desafio", "cenario", "consulta", "resposta_duvida", "conversa"] }, caixas: { type: "array", items: CAIXA }, tetos: { type: "array", items: TETO }, desafios: { type: "array", items: DESAFIO }, cenario: CENARIO,
+export const ESQUEMA = JSON.stringify({ type: "object", required: ["acao", "itens", "alvos", "caixas", "dividas", "tetos", "desafios", "cenario", "resposta", "certeza", "duvida", "conteudo"], properties: {
+  acao: { enum: ["lancar", "status", "corrigir", "caixinha", "divida", "teto", "desafio", "cenario", "consulta", "resposta_duvida", "conversa"] }, caixas: { type: "array", items: CAIXA }, dividas: { type: "array", items: DIVIDA }, tetos: { type: "array", items: TETO }, desafios: { type: "array", items: DESAFIO }, cenario: CENARIO,
   itens: { type: "array", items: ITEM },
   alvos: { type: "array", items: { type: "object", required: ["n", "novoStatus", "nome", "valor", "cat", "apagar"], properties: {
     n: { type: "integer" }, novoStatus: { type: "string" }, nome: { type: "string" }, valor: { type: "number" }, cat: { type: "string" }, apagar: { type: "boolean" } } } },
@@ -165,6 +171,7 @@ Escolha UMA ação:
 - "status": mudar o status de lançamento(s) que já existem ("paguei a luz" → status já pago; "adia a academia" → adiado; "cancela o Spotify" → cancelado) → "alvos" com n e novoStatus.
 - "corrigir": mudar nome, valor, categoria ou apagar lançamento(s) existentes ("muda o almoço para 38", "apaga o último") → "alvos".
 - "caixinha": criar, editar (nome, meta, prazo, saldo inicial, grupo), excluir, transferir entre caixinhas ou consultar caixinhas → preencha "caixas" com UMA operação por caixinha, na ordem (pediu várias = várias operações; nunca deixe nenhuma de fora). Guardar dinheiro numa caixinha ou tirar dela NÃO é "caixinha": é "lancar" (veja abaixo).
+- "divida": dívidas (o que o Marcos deve e vai pagando aos poucos; lista DÍVIDAS, separada das caixinhas): cadastrar ("cadastra a dívida Nubank de 7 mil" → op criar, nome, valor), aumentar ("a dívida do Nubank subiu 1000", "gastei mais 1000 no cartão do Nubank" → op aumentar, dv, valor), editar (nome, valor inicial, prazo), excluir ou consultar → "dividas" com uma operação por dívida. Campos que não mudam: textos "", valor -1; "prazo" AAAA-MM ("-" tira). PAGAR uma dívida ("paguei 500 do Nubank") NÃO é "divida": é "lancar" com dv. Fora de "divida": "dividas" [].
 - "teto": definir/mudar o teto de gasto (% da entrada do mês) de um grupo, categoria ou subcategoria ("teto de Despesas Pessoais 10%"), remover ("tira o teto de Lazer") ou mudar o aviso ("avisa com 70%") → "tetos": uma operação por teto pedido, cada uma com op definir|remover|alerta, "alvo" = id EXATO do grupo (lista GRUPOS) ou da categoria/subcategoria (lista CATEGORIAS), "pct" = a porcentagem (em alerta, o % do aviso). Fora de "teto": "tetos" [].
 - "desafio": criar ("desafio 30 dias sem delivery" → tipo "sem", alvo = id da categoria/grupo e/ou palavra; "desafio academia 20 dias" → tipo "marcar"), marcar um dia cumprido ("fui na academia hoje" → op marcar, id do desafio, data AAAA-MM-DD), desmarcar, editar (nome, meta), encerrar, reabrir, excluir ou consultar → preencha "desafios" com uma operação por desafio pedido. "meta" em dias (0 = sem meta; -1 = não mudar). "inicio" AAAA-MM-DD ("" = hoje). Fora de "desafio": "desafios" [].
 - "cenario": simulação "e se" de renda × reserva ("se a renda cair para 5 mil a partir de janeiro, até quando a reserva aguenta?") → "cenario": renda (por mês), gasto (por mês; 0 = usar a média dos últimos meses), inicio (nome do mês em português; "" = o próximo), reserva (ids das caixinhas; [] = todas). O código faz a conta. Fora de "cenario": renda 0, gasto 0, inicio "", reserva [].
@@ -179,6 +186,7 @@ Regras dos itens:
 - Nota/comprovante = um item com o total. Vários gastos diferentes = vários itens.
 - "parcelas": 1, ou o número de vezes em compra parcelada ("300 em 3x" → valor 300 TOTAL e parcelas 3). "freq": "" ou a recorrência de conta fixa ("todo mês" → mensal; também semanal, quinzenal, bimestral, trimestral, semestral, anual).
 - "cx": "" ou o id EXATO da caixinha. Guardar ("guarda 200 na viagem") = destino "mes", cx da caixinha, status já pago, cat "" (o código escolhe a de reserva). Tirar/resgatar ("tira 50 da reserva") = destino "entrada" com cx.
+- "dv": "" ou o id EXATO da dívida. Pagar dívida ("paguei 500 do Nubank", "parcela do empréstimo 300") = destino "mes", dv da dívida, cx "", status já pago (ou a pagar se ainda vai pagar), cat "" (o código usa Quitação de Dívidas). Nunca cx e dv juntos.
 - REGRAS APRENDIDAS: se o nome do gasto bate com uma regra, use a categoria dela.
 Regras de cada operação de caixa: campos que não mudam: textos "", números -1 (meta, inicial, valor). "prazo" AAAA-MM (ou "-" para tirar o prazo). "mae": id da caixinha mãe ao criar subcaixinha (se a mãe está sendo criada nesta mesma mensagem, o NOME dela, e a mãe vem antes na lista), senão "". "cx": a caixinha alvo (em transferir, a de origem) e "para" a de destino. Ao criar com valor ("cria a sub Hotel na Viagem e põe 100"): "valor" 100 e "origem" "novo" (dinheiro novo); "origem" "geral" só se disser que sai do que já estava na caixinha ("tira 100 do que já tinha", "dos 500"). Fora de "caixinha": "caixas" [].
 Regras dos alvos: "n" = número da linha em LANÇAMENTOS. Campos que não mudam: novoStatus "", nome "", valor 0, cat "", apagar false. "o último" = o de maior n do mês atual.
@@ -206,6 +214,9 @@ ${doc.status.map(s => s.id + " | " + s.nome + " | " + (sig[s.modo] || s.modo)).j
 CAIXINHAS (id | nome | nível | saldo | meta | prazo):
 ${X.lista(doc)}
 
+DÍVIDAS (id | nome | falta | total | prazo):
+${Y.lista(doc)}
+
 GRUPOS (id | nome): ${doc.grupos.map(g => g.id + " | " + g.nome).join(" ; ")}
 
 TETOS (alvo | % | situação do mês atual): ${(() => { const m = C.mesAtual(doc, msg.quando); return m && T.situacao(doc, m).length ? T.situacao(doc, m).map(x => x.alvo + " | " + x.pct + "% | " + linhaTeto(x)).join(" ; ") : "(nenhum)"; })()}
@@ -226,6 +237,12 @@ function catCaixa(doc, cx){
   for(const m of doc.meses) for(const it of m.itens) if(it.cx === cx && it.cat) return it.cat;
   const c = doc.categorias.find(x => /reserva|guard|poupan|invest/i.test(x.nome)); return c ? c.id : "";
 }
+/* categoria para "pagar dívida": a já usada com ela, senão Quitação de Dívidas (como o site) */
+function catDivida(doc, dv){
+  for(const m of doc.meses) for(const it of m.itens) if(it.dv === dv && it.cat) return it.cat;
+  const c = doc.categorias.find(x => /quita[cç][aã]o de d[ií]vidas/i.test(x.nome)); return c ? c.id : "";
+}
+const nomeDv = (doc, id) => ((doc.dividas || []).find(x => x.id === id) || { nome: "?" }).nome;
 const nomeSt = (doc, id) => (doc.status.find(s => s.id === id) || { nome: "sem status" }).nome;
 function rodape(doc, agora, meses){
   const ms = [...new Set(meses)].map(n => C.mesPorNome(doc, n)).filter(Boolean);
@@ -235,11 +252,12 @@ function rodape(doc, agora, meses){
 function confirmacao(doc, itens, agora){
   const l = itens.map(i => i.destino === "entrada" ? `💰 Entrada em ${i.mes}: ${i.nome} ${C.brl(i.valor)}`
     : i.destino === "vida" ? `🌱 Gestão da Vida: ${i.nome}${i.valor ? " · " + C.brl(i.valor) : ""} · ${nomeCat(doc, i.cat)}`
-    : `✅ ${i.mes}: ${i.nome} ${C.brl(i.valor)}${i.parcelas > 1 ? ` em ${i.parcelas}x (${C.brl(Math.floor(i.valor * 100 / i.parcelas) / 100)}/mês até ${parcelaFinal(i)})` : ""} · ${nomeCat(doc, i.cat)} · ${i.parcelas > 1 ? "1ª " + nomeSt(doc, i.status) + ", demais Pendente" : nomeSt(doc, i.status)}${i.venc ? " · vence " + i.venc.slice(8, 10) + "/" + i.venc.slice(5, 7) : ""}${i.freq ? " · 🔁 " + i.freq : ""}${i.cx ? " · 🐷 " + nomeCx(doc, i.cx) : ""}`)
+    : `✅ ${i.mes}: ${i.nome} ${C.brl(i.valor)}${i.parcelas > 1 ? ` em ${i.parcelas}x (${C.brl(Math.floor(i.valor * 100 / i.parcelas) / 100)}/mês até ${parcelaFinal(i)})` : ""} · ${nomeCat(doc, i.cat)} · ${i.parcelas > 1 ? "1ª " + nomeSt(doc, i.status) + ", demais Pendente" : nomeSt(doc, i.status)}${i.venc ? " · vence " + i.venc.slice(8, 10) + "/" + i.venc.slice(5, 7) : ""}${i.freq ? " · 🔁 " + i.freq : ""}${i.dv ? " · 💳 " + nomeDv(doc, i.dv) : i.cx ? " · 🐷 " + nomeCx(doc, i.cx) : ""}`)
     .map((t, k) => itens[k].destino === "entrada" && itens[k].cx ? `↩️ Resgate de ${nomeCx(doc, itens[k].cx)} em ${itens[k].mes}: ${C.brl(itens[k].valor)}` : t);
-  const cxsUsadas = [...new Set(itens.filter(i => i.cx).map(i => i.cx))].map(id => doc.caixinhas.find(c => c.id === id)).filter(Boolean);
+  const cxsUsadas = [...new Set(itens.filter(i => i.cx && !i.dv).map(i => i.cx))].map(id => doc.caixinhas.find(c => c.id === id)).filter(Boolean);
+  const dvsUsadas = [...new Set(itens.filter(i => i.dv && i.destino === "mes").map(i => i.dv))].map(id => (doc.dividas || []).find(x => x.id === id)).filter(Boolean);
   const av = alertasTetos(doc, itens).concat(quebrasDesafio(doc, itens, agora));
-  return `${l.join("\n")}${av.length ? "\n" + av.join("\n") : ""}${cxsUsadas.length ? "\n" + cxsUsadas.map(c => X.texto(doc, c)).join("\n") : ""}\n${rodape(doc, agora, itens.filter(i => i.destino !== "vida").map(i => i.mes))}\nErrado? responda "desfaz" ou diga o que corrigir.\n${C.SITE}`;
+  return `${l.join("\n")}${av.length ? "\n" + av.join("\n") : ""}${cxsUsadas.length ? "\n" + cxsUsadas.map(c => X.texto(doc, c)).join("\n") : ""}${dvsUsadas.length ? "\n" + dvsUsadas.map(x => Y.texto(doc, x)).join("\n") : ""}\n${rodape(doc, agora, itens.filter(i => i.destino !== "vida").map(i => i.mes))}\nErrado? responda "desfaz" ou diga o que corrigir.\n${C.SITE}`;
 }
 
 /* acha no documento atual o lançamento que a linha apontava (por onde + nome + valor; a posição pode ter mudado) */
@@ -251,7 +269,7 @@ function achar(doc, l){
 
 /* ctx: {agora, ref, linhas, aguardando:{ref}, desfazer:{ref, entradas}} → {mudou, resposta, situacao, aplicado} */
 /* várias operações de caixinha/teto/desafio na mesma mensagem: uma de cada vez, sobre o mesmo documento */
-const LISTA = { caixinha: ["caixas", "caixa"], teto: ["tetos", "teto"], desafio: ["desafios", "desafio"] };
+const LISTA = { caixinha: ["caixas", "caixa"], divida: ["dividas", "divida"], teto: ["tetos", "teto"], desafio: ["desafios", "desafio"] };
 export function executar(a, doc, ctx){
   const li = LISTA[a.acao];
   if(li && Array.isArray(a[li[0]])){
@@ -275,6 +293,11 @@ export function executar(a, doc, ctx){
     const mes = C.mesAtual(doc, ctx.agora), pago = doc.status.find(s => s.modo === "pago");
     const guardar = (cx, v) => L.lancar(doc, [{ destino: "mes", mes: mes.nome, nome: "Guardar " + cx.nome, valor: v, cat: catCaixa(doc, cx.id), status: pago ? pago.id : null, cx: cx.id }], ctx.ref, C.hoje(ctx.agora).iso);
     const r = X.operar(doc, a.caixa, { mes, confirmado: !!ctx.confirmado, idNovo, guardar });
+    return { ...r, resposta: r.resposta + (r.mudou ? "\n" + C.SITE : ""), situacao: "consulta", limparPergunta: !!ctx.confirmado };
+  }
+  if(a.acao === "divida"){
+    if(!a.divida || !a.divida.op) return { mudou: false, resposta: "❓ " + (a.duvida || "O que fazer com a dívida?"), situacao: "consulta" };
+    const r = Y.operar(doc, a.divida, { mes: C.mesAtual(doc, ctx.agora), confirmado: !!ctx.confirmado, idNovo });
     return { ...r, resposta: r.resposta + (r.mudou ? "\n" + C.SITE : ""), situacao: "consulta", limparPergunta: !!ctx.confirmado };
   }
   if(a.acao === "duplicata"){
@@ -371,6 +394,8 @@ export function executar(a, doc, ctx){
     const ref = a.acao === "resposta_duvida" && ctx.aguardando ? ctx.aguardando.ref : ctx.ref;
     const itens = a.itens.map(i => {
       const r = { ...i, mes: i.destino !== "vida" ? (L.nomeMes(i.mes) || i.mes) : "", parcelas: Math.max(1, i.parcelas || 1), freq: L.FREQS.includes(i.freq) ? i.freq : "" };
+      if(r.dv && r.destino === "mes"){ r.cx = ""; if(!r.cat) r.cat = catDivida(doc, r.dv); }
+      else if(r.dv) r.dv = "";   /* dívida só em gasto do mês */
       if(r.cx && r.destino === "mes" && !r.cat) r.cat = catCaixa(doc, r.cx);
       return r;
     });

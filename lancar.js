@@ -75,6 +75,7 @@
   function extras(doc, it){
     var p = [];
     if(it.cx && !(doc.caixinhas || []).some(function(c){ return c.id === it.cx; })) p.push("caixinha inexistente");
+    if(it.dv && !(doc.dividas || []).some(function(x){ return x.id === it.dv; })) p.push("dívida inexistente");
     if(it.parcelas != null && !(Number(it.parcelas) >= 1 && Number(it.parcelas) <= 48)) p.push("parcelas inválidas");
     return p;
   }
@@ -97,6 +98,8 @@
       }
       var m = mesPara(doc, nomeMes(it.mes));
       var cx = it.cx && (doc.caixinhas || []).some(function(c){ return c.id === it.cx; }) ? it.cx : null;
+      var dv = it.destino === "mes" && it.dv && (doc.dividas || []).some(function(x){ return x.id === it.dv; }) ? it.dv : null;   /* pagamento de dívida */
+      if(dv) cx = null;   /* dívida OU caixinha, nunca as duas */
       if(it.destino === "entrada"){
         var e = {nome:String(it.nome).trim(), valor:Math.round(Number(it.valor) * 100) / 100};
         if(cx) e.cx = cx;   /* resgate de caixinha */
@@ -117,6 +120,7 @@
           cat:it.cat || null, status: p === 0 ? (it.status || null) : statusConta(doc), det:JSON.parse(JSON.stringify(det))};
         if(p > 0){ delete novo.det.venc; delete novo.det.data; }
         if(cx) novo.cx = cx;
+        if(dv) novo.dv = dv;
         var k = m.itens.length;
         while(k > 0 && vazio(m.itens[k - 1])) k--;   /* entra antes das linhas em branco do fim */
         m.itens.splice(k, 0, novo);
