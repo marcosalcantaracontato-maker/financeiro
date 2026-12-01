@@ -47,6 +47,7 @@
       for(var k in it.det) if(k !== "venc" && k !== "obs" && k !== "ref" && k !== "data") d[k] = it.det[k];
       if(it.det.venc) d.venc = vencNoMesSeguinte(it.det.venc, it.det.freq);
       if(it.cx) r.cx = it.cx;
+      if(it.dv) r.dv = it.dv;   /* dívida: a parcela do mês novo nasce ligada */
       r.det = d; return r;
     }) : [];
     var novo = {id:idNovo("mes"), nome:nome, tipo:"real", entrada:0, entradas:[{nome:"Entrada", valor:0}],

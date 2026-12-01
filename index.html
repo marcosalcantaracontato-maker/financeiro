@@ -1260,6 +1260,7 @@
 </div>
 
 <script src="tetos.js"></script>
+<script src="dividas.js"></script>
 <script src="desafios.js"></script>
 <script src="analise.js"></script>
 <script>
@@ -1293,8 +1294,8 @@
 
   /* versão 4: grupos acima das categorias, subcaixinhas, sobra entre meses e transferências entre caixinhas.
      Arquivos das versões 1–3 são migrados ao abrir, só acrescentando campos (nenhum total muda). */
-  var VERSAO = 10;   /* v10: categorias antigas trocadas automaticamente pelas da estrutura padrão · v5: subcategorias e título/descrição nos grupos · v6: estrutura padrão da Gestão da Vida, status novos, arquivar · v7: detalhes do lançamento (item.det) · v8: itens da Gestão da Vida (estado.vida) · v9: recorrência (det.freq) */
-  var estado = {versao:VERSAO, ativo:null, grupos:[], categorias:[], status:[], caixinhas:[], meses:[]};
+  var VERSAO = 11;   /* v11: dívidas (estado.dividas, item.dv) — app antigo recusa em vez de apagá-las · v10: categorias antigas trocadas automaticamente pelas da estrutura padrão · v5: subcategorias e título/descrição nos grupos · v6: estrutura padrão da Gestão da Vida, status novos, arquivar · v7: detalhes do lançamento (item.det) · v8: itens da Gestão da Vida (estado.vida) · v9: recorrência (det.freq) */
+  var estado = {versao:VERSAO, ativo:null, grupos:[], categorias:[], status:[], caixinhas:[], dividas:[], meses:[]};
 
   var moeda = new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"});
   var dec2  = new Intl.NumberFormat("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2});
@@ -1966,7 +1967,7 @@
       sobraAnterior:"nao", transferencias:[],
       itens: copiar
         /* status "fora da conta" é decisão estrutural e acompanha a cópia; os demais recomeçam em branco */
-        ? base.itens.map(function(it){ var r = {nome:it.nome, valor:it.valor, cat:it.cat, status: foraDaConta(it) ? it.status : null}; if(it.cx) r.cx = it.cx; var dt = detParaCopia(it);
+        ? base.itens.map(function(it){ var r = {nome:it.nome, valor:it.valor, cat:it.cat, status: foraDaConta(it) ? it.status : null}; if(it.cx) r.cx = it.cx; if(it.dv) r.dv = it.dv; var dt = detParaCopia(it);
             /* recorrente com vencimento: o novo mês já nasce com o vencimento do próximo período */
             if(ehRecorrente(it) && it.det.venc){ dt = dt || {}; dt.venc = vencNoMesSeguinte(it.det.venc, it.det.freq); }
             if(dt) r.det = dt; return r; })
@@ -6542,7 +6543,7 @@
     var s = m.sobraAnterior;
     return (s === "sim" || s === "nao" || s === "pendente") ? s : "nao";   /* v3 e anteriores: não recebe (nada muda) */
   }
-  function mesLimpo(m, novoId, nome, resolverCat, resolverSt, resolverCx){
+  function mesLimpo(m, novoId, nome, resolverCat, resolverSt, resolverCx, resolverDv){
     var orig = Array.isArray(m.entradas) ? m.entradas : [];
     var ent = entradasDe(m).map(function(e, k){
       var r = {nome:e.nome, valor:e.valor}, cx = resolverCx ? resolverCx(e.cx) : null;
@@ -6565,8 +6566,9 @@
       itens:(m.itens || []).map(function(it){
         var c = (it.cat !== undefined) ? it.cat : it.cor;
         var r = {nome:String(it.nome || ""), valor:Number(it.valor) || 0, cat:resolverCat(c), status:resolverSt(it.status)};
-        var cx = resolverCx ? resolverCx(it.cx) : null;
-        if(cx) r.cx = cx;
+        var cx = resolverCx ? resolverCx(it.cx) : null, dv = resolverDv ? resolverDv(it.dv) : null;
+        if(dv) r.dv = dv;   /* financeiro: pagamento de dívida — liga a dívida OU a caixinha, nunca às duas */
+        else if(cx) r.cx = cx;
         var det = detLimpo(it.det);   /* v7: só existe quando há algum detalhe */
         if(det) r.det = det;
         return r;
@@ -6724,6 +6726,10 @@
     var okCat = n.categorias.map(function(c){ return c.id; });
     var okSt = n.status.map(function(c){ return c.id; });
     var okCx = n.caixinhas.map(function(c){ return c.id; });
+    /* financeiro: dívidas (dividas.js), lista própria; aumento em mês que não existe cai. Sem o dividas.js, passa intacto */
+    var okMes = d.meses.map(function(m){ return String(m.id); });
+    n.dividas = window.dividasCalc ? dividasCalc.limpar(d.dividas, function(x){ return okMes.indexOf(x) > -1; }) : JSON.parse(JSON.stringify(d.dividas || []));
+    var okDv = n.dividas.map(function(x){ return x.id; });
     /* v8: itens da Gestão da Vida (referências que não existem viram "sem") */
     n.vida = (d.vida || []).map(function(x){
       return vidaLimpo(x, function(c){ return okCat.indexOf(c) > -1 ? c : null; }, function(s){ return okSt.indexOf(s) > -1 ? s : null; }, function(c){ return okCx.indexOf(c) > -1 ? c : null; });
@@ -6732,7 +6738,8 @@
       return mesLimpo(m, String(m.id || id("mes")), String(m.nome || "Mês"),
         function(c){ return okCat.indexOf(c) > -1 ? c : null; },
         function(s){ return okSt.indexOf(s) > -1 ? s : null; },
-        function(x){ return okCx.indexOf(x) > -1 ? x : null; });
+        function(x){ return okCx.indexOf(x) > -1 ? x : null; },
+        function(x){ return okDv.indexOf(x) > -1 ? x : null; });
     });
     /* v10: arquivo do formato 9 ou anterior — as categorias antigas dão lugar às da estrutura padrão */
     if(!(typeof d.versao === "number" && d.versao >= 10)) n.trocaAuto = reclassAuto(n);
@@ -6753,6 +6760,7 @@
     estado.categorias = n.categorias;
     estado.status = n.status;
     estado.caixinhas = n.caixinhas;
+    estado.dividas = n.dividas;
     estado.vida = n.vida;
     if(n.tetos) estado.tetos = n.tetos; else delete estado.tetos;   /* financeiro: só aparece no .json quando há tetos */
     if(n.desafios) estado.desafios = n.desafios; else delete estado.desafios;
