@@ -966,7 +966,16 @@
   .trilho .tVazio{padding:var(--e4);color:var(--tinta2)}
   /* dívidas: quitada fica apagada embaixo; a alternância Caixinhas | Dívidas usa o estilo da .visao */
   .tCx.quitada,.dvCard.quitada{opacity:.6}
-  .tCab .visao button,.cheio-topo .visao button{background:none;border:0;border-bottom:2px solid transparent;padding:var(--e1) 0;cursor:pointer;min-height:var(--alvo)}
+  /* seletor de dois lados (Caixinhas | Dívidas): caixa com borda, lado ativo preenchido — parece botão e mostra que alterna */
+  .visao.seg{gap:0;border:1px solid var(--tinta);border-bottom-width:3px;background:var(--papel2)}
+  .visao.seg button{flex:1 1 0;min-height:var(--btn-sec);padding:0 var(--e3);border:0;border-radius:0;background:transparent;color:var(--tinta);font-weight:700;cursor:pointer;
+    transition:background var(--snap) var(--ease-snap)}
+  .visao.seg button + button{border-left:1px solid var(--tinta)}
+  .visao.seg button:hover{background:var(--papel)}
+  .visao.seg button[aria-pressed="true"]{background:var(--tinta);color:var(--papel);border-bottom:0;cursor:default}
+  .tCab .visao.seg{display:flex;width:100%;margin:0 0 var(--e3)}
+  .tCab .l{justify-content:flex-end}
+  .cheio-topo .visao.seg{margin-right:var(--e3)}
   .trilho .tPe{padding:var(--e3) var(--e4);border-top:1px solid var(--tinta);display:flex;gap:var(--e2)}
   .trilho .tPe .tecla{flex:1 1 0}
   @media (prefers-reduced-motion:reduce){ .tCx.nova{animation:none!important} .tCx::before{transition:none!important} }
@@ -1226,7 +1235,8 @@
 
 <aside class="trilho" id="trilho" aria-label="Caixinhas" data-o="7">
   <div class="tCab" id="tCab">
-    <div class="l"><div class="visao" id="tVista" role="group" aria-label="Mostrar no trilho"><button type="button" data-v="caixinhas" aria-pressed="true">Caixinhas</button><button type="button" data-v="dividas" aria-pressed="false">Dívidas</button></div><button class="tecla pri" id="tNova" type="button" title="Criar uma caixinha">Nova caixinha</button></div>
+    <div class="visao seg" id="tVista" role="group" aria-label="Mostrar no trilho"><button type="button" data-v="caixinhas" aria-pressed="true">Caixinhas</button><button type="button" data-v="dividas" aria-pressed="false">Dívidas</button></div>
+    <div class="l"><button class="tecla pri" id="tNova" type="button" title="Criar uma caixinha">Nova caixinha</button></div>
     <div class="tTot"><span class="tRef" id="tRef">Previsto</span><span class="num-rola" id="tTotal">R$ 0,00</span></div>
   </div>
   <div class="tLista" id="tLista"></div>
@@ -1234,7 +1244,7 @@
 </aside>
 
 <div class="cheio oculto" id="caixas" role="dialog" aria-label="Caixinhas">
-  <div class="cheio-topo"><h2>Caixinhas</h2><div class="visao" role="group" aria-label="Alternar painel"><button type="button" data-v="caixinhas" aria-pressed="true">Caixinhas</button><button type="button" data-v="dividas" aria-pressed="false">Dívidas</button></div><button class="tecla pri" id="novaCaixa" type="button">Nova caixinha</button><button class="tecla" id="fecharCaixas" type="button">Fechar</button></div>
+  <div class="cheio-topo"><h2>Caixinhas</h2><div class="visao seg" role="group" aria-label="Alternar painel"><button type="button" data-v="caixinhas" aria-pressed="true">Caixinhas</button><button type="button" data-v="dividas" aria-pressed="false">Dívidas</button></div><button class="tecla pri" id="novaCaixa" type="button">Nova caixinha</button><button class="tecla" id="fecharCaixas" type="button">Fechar</button></div>
   <div class="painel">
     <div class="cxResumo"><strong class="num-rola" id="cxTotal">R$ 0,00</strong><span class="rot" id="cxTotalSub"></span></div>
     <p class="rot" id="caixasRef"></p>
@@ -1244,7 +1254,7 @@
 </div>
 
 <div class="cheio oculto" id="dividas" role="dialog" aria-label="Dívidas">
-  <div class="cheio-topo"><h2>Dívidas</h2><div class="visao" role="group" aria-label="Alternar painel"><button type="button" data-v="caixinhas" aria-pressed="false">Caixinhas</button><button type="button" data-v="dividas" aria-pressed="true">Dívidas</button></div><button class="tecla pri" id="novaDivida" type="button">Nova dívida</button><button class="tecla" id="fecharDividas" type="button">Fechar</button></div>
+  <div class="cheio-topo"><h2>Dívidas</h2><div class="visao seg" role="group" aria-label="Alternar painel"><button type="button" data-v="caixinhas" aria-pressed="false">Caixinhas</button><button type="button" data-v="dividas" aria-pressed="true">Dívidas</button></div><button class="tecla pri" id="novaDivida" type="button">Nova dívida</button><button class="tecla" id="fecharDividas" type="button">Fechar</button></div>
   <div class="painel">
     <div class="cxResumo"><strong class="num-rola" id="dvTotal">R$ 0,00</strong><span class="rot" id="dvTotalSub"></span></div>
     <p class="nota">O que você deve e vai pagando aos poucos — separado das caixinhas. <b>Pagar</b> cria um item de saída no mês, ligado à dívida; <b>aumentar</b> soma ao total devido sem mexer na sobra. Em aberto ficam em cima; quitadas, embaixo.</p>
