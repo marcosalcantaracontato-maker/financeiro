@@ -966,6 +966,15 @@
   .trilho .tVazio{padding:var(--e4);color:var(--tinta2)}
   /* dívidas: quitada fica apagada embaixo; a alternância Caixinhas | Dívidas usa o estilo da .visao */
   .tCx.quitada,.dvCard.quitada{opacity:.6}
+  /* cartões: cada caixinha/dívida numa caixa própria, com espaço entre elas e a cor sempre à esquerda */
+  .trilho .tLista{padding:var(--e3)}
+  .tCx{border:1px solid var(--fio-ctl);border-left:5px solid var(--c);background:var(--papel2);margin:0 0 var(--e3);padding:var(--e3)}
+  .tCx::before{display:none}
+  .tCx:hover,.tCx:focus-within{border-color:var(--tinta);border-left-color:var(--c)}
+  .cxBloco,#listaDividas > .dvCard{border:1px solid var(--fio-ctl);border-left:6px solid var(--c);background:var(--papel2);margin:0 0 var(--e4);padding:0 var(--e4) var(--e2)}
+  #listaDividas > .dvCard{padding-top:var(--e3)}
+  .cxBloco > .cx{border-top:0}
+  #listaCaixas,#listaDividas{margin-top:var(--e6)}
   /* seletor de dois lados (Caixinhas | Dívidas): caixa com borda, lado ativo preenchido — parece botão e mostra que alterna */
   .visao.seg{gap:0;border:1px solid var(--tinta);border-bottom-width:3px;background:var(--papel2)}
   .visao.seg button{flex:1 1 0;min-height:var(--btn-sec);padding:0 var(--e3);border:0;border-radius:0;background:transparent;color:var(--tinta);font-weight:700;cursor:pointer;
@@ -5886,7 +5895,7 @@
     var rolagem = $("caixas");
     var lista = document.createElement("div"); lista.className = "cxPrincipais";
     principaisCx().forEach(function(cx){
-      var bl = document.createElement("div"); bl.className = "cxBloco"; bl.dataset.id = cx.id;
+      var bl = document.createElement("div"); bl.className = "cxBloco"; bl.dataset.id = cx.id; bl.style.setProperty("--c", corCx(cx));
       var cab = blocoCaixa(cx, saldoCaixa(cx), false);
       bl.appendChild(cab);
       ligarMover(cab.querySelector(".pegar"), bl, lista, "caixinha", rolagem);
