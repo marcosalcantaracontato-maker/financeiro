@@ -1295,6 +1295,7 @@
 
 <script src="tetos.js"></script>
 <script src="dividas.js"></script>
+<script src="sonhos.js"></script>
 <script src="desafios.js"></script>
 <script src="analise.js"></script>
 <script>
@@ -1328,7 +1329,7 @@
 
   /* versão 4: grupos acima das categorias, subcaixinhas, sobra entre meses e transferências entre caixinhas.
      Arquivos das versões 1–3 são migrados ao abrir, só acrescentando campos (nenhum total muda). */
-  var VERSAO = 11;   /* v11: dívidas (estado.dividas, item.dv) — app antigo recusa em vez de apagá-las · v10: categorias antigas trocadas automaticamente pelas da estrutura padrão · v5: subcategorias e título/descrição nos grupos · v6: estrutura padrão da Gestão da Vida, status novos, arquivar · v7: detalhes do lançamento (item.det) · v8: itens da Gestão da Vida (estado.vida) · v9: recorrência (det.freq) */
+  var VERSAO = 12;   /* v12: caixinha vira sonho ou investimento (tipo, horizonte, fim — sonhos.js); o guardado soma todos os meses reais · v11: dívidas (estado.dividas, item.dv) — app antigo recusa em vez de apagá-las · v10: categorias antigas trocadas automaticamente pelas da estrutura padrão · v5: subcategorias e título/descrição nos grupos · v6: estrutura padrão da Gestão da Vida, status novos, arquivar · v7: detalhes do lançamento (item.det) · v8: itens da Gestão da Vida (estado.vida) · v9: recorrência (det.freq) */
   var estado = {versao:VERSAO, ativo:null, grupos:[], categorias:[], status:[], caixinhas:[], dividas:[], meses:[]};
 
   var moeda = new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"});
@@ -4500,7 +4501,8 @@
   }
   function saldoProprio(cx, ateMes){
     var s = {inicial:cx.inicial || 0, pago:0, prev:0, resg:0, transf:0, meses:[]};
-    mesesReaisAte(ateMes || mes()).forEach(function(m){
+    /* v12: o guardado é um só, em qualquer mês aberto — soma todos os meses reais (cenário não mexe em caixinha) */
+    estado.meses.filter(function(m){ return m.tipo !== "cenario"; }).forEach(function(m){
       var r = movCaixa(cx, m);
       s.pago += r.pago; s.prev += r.prev; s.resg += r.resg; s.transf += r.transf;
       if(r.pago || r.prev || r.resg || r.transf) s.meses.push({m:m, r:r});
@@ -6817,10 +6819,15 @@
   function somaEntradas(lista){ return lista.reduce(function(s,e){ return s + (e.valor || 0); }, 0); }
   /* versão 3: caixinhas (estado.caixinhas), item.cx = guardar nela, entrada.cx = resgate dela */
   function cxLimpa(c){
-    return {id:String(c.id || id("cx")), nome:String(c.nome || "Caixinha"), hex:corValida(c.hex),
+    var r = {id:String(c.id || id("cx")), nome:String(c.nome || "Caixinha"), hex:corValida(c.hex),
       meta:Number(c.meta) || 0, prazo:/^\d{4}-\d{2}$/.test(String(c.prazo || "")) ? String(c.prazo) : "", inicial:Number(c.inicial) || 0,
       pai: c.pai ? String(c.pai) : null,         /* v4: subcaixinha → id da mãe */
       grupo: c.grupo ? String(c.grupo) : null};  /* v4: grupo (etiqueta) da caixinha-mãe */
+    /* v12: sonho ou investimento, seção e fim (sonhos.js); sem o sonhos.js (cópia avulsa do app), os campos passam intactos */
+    var e = window.sonhosCalc ? sonhosCalc.campos(c) : {tipo:c.tipo, horizonte:c.horizonte, fim:c.fim};
+    r.tipo = e.tipo; r.horizonte = e.horizonte;
+    if(e.fim) r.fim = JSON.parse(JSON.stringify(e.fim));
+    return r;
   }
   /* v4: só 2 níveis. A mãe tem de existir, não pode ser ela mesma nem ser uma sub; sub não tem grupo próprio. */
   function ajustarHierarquiaCx(lista, okGrupo){
@@ -6829,6 +6836,7 @@
     lista.forEach(function(c){
       if(c.pai && (c.pai === c.id || !porId[c.pai] || porId[c.pai].pai)) c.pai = null;
       if(c.grupo && okGrupo.indexOf(c.grupo) < 0) c.grupo = null;
+      if(c.pai){ c.tipo = porId[c.pai].tipo; c.horizonte = ""; delete c.fim; }   /* v12: a sub é do tipo da mãe */
     });
     lista.forEach(function(c){ if(c.pai) c.grupo = null; });
     return lista;
