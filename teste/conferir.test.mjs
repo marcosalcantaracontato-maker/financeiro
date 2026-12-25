@@ -1,7 +1,7 @@
 // Painel "A conferir" com o banco simulado (rotas do Playwright): corrigir e aceitar lança no mês e marca a mensagem.
-import { chromium } from "playwright";
+import { servir, navegador } from "./site.mjs";
 import assert from "assert";
-const b = await chromium.launch({executablePath: process.env.LOCALAPPDATA + "/ms-playwright/chromium-1223/chrome-win64/chrome.exe"});
+const srv = await servir(), b = await navegador();
 const ctx = await b.newContext(); const p = await ctx.newPage(); const erros = []; p.on("pageerror", e => erros.push(e.message));
 let doc = null, versao = 1; const patches = [], regrasGravadas = [];
 const msg = {id: "MSG1", recebida: "2026-11-28T22:42:00Z", tipo: "foto", texto: "", situacao: "conferir", detalhe: null,
@@ -24,7 +24,7 @@ await ctx.route("**/rest/v1/**", async r => {
   r.continue();
 });
 await ctx.addInitScript(() => localStorage.setItem("financeiro-sessao", JSON.stringify({access_token: "x", refresh_token: "y", expira: Date.now() + 9e6})));
-await p.goto("http://localhost:8765/");
+await p.goto(srv.url);
 await p.waitForSelector("#whats");
 await p.waitForFunction(() => /1 a conferir/.test(document.querySelector("#whats").textContent));
 assert(/2 lançados/.test(await p.getAttribute("#whats", "title")));
@@ -48,4 +48,4 @@ await p.keyboard.press("Escape"); await p.setViewportSize({width: 390, height: 8
 const larg = await p.evaluate(() => document.documentElement.scrollWidth); assert(larg <= 390, "sem rolagem lateral no celular: " + larg);
 assert.deepStrictEqual(erros, []);
 console.log("conferir: ok (corrigir → aceitar → lançado no mês, mensagem marcada, enviado ao banco; cabe no celular)");
-await b.close();
+await b.close(); await srv.fechar();

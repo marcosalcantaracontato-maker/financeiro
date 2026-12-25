@@ -6965,6 +6965,7 @@
   }
   function falhaDados(msg){ var e = new Error(msg); e.dadosInvalidos = true; throw e; }
   function ehObjeto(x){ return !!x && typeof x === "object" && !Array.isArray(x); }
+  var CHAVES_DOC = ["versao", "ativo", "grupos", "categorias", "status", "caixinhas", "dividas", "vida", "tetos", "desafios", "sobraPainelVisto", "meses", "trocaAuto", "extras"];
   function prepararDados(d){
     if(!ehObjeto(d)) falhaDados("não é um arquivo de dados deste app");
     if(typeof d.versao === "number" && d.versao > VERSAO) falhaDados("foi gravado por uma versão mais nova do app (formato " + d.versao + "; este app lê até o " + VERSAO + ")");
@@ -7041,6 +7042,9 @@
     var okAlvo = n.grupos.map(function(g){ return g.id; }).concat(n.categorias.map(function(c){ return c.id; }));
     n.tetos = window.tetosCalc ? tetosCalc.limpar(d.tetos, function(a){ return okAlvo.indexOf(a) > -1; }) : (d.tetos ? JSON.parse(JSON.stringify(d.tetos)) : null);
     n.desafios = window.desafiosCalc ? desafiosCalc.limpar(d.desafios, function(a){ return okAlvo.indexOf(a) > -1; }) : (d.desafios ? JSON.parse(JSON.stringify(d.desafios)) : null);
+    /* o que este app não conhece (gravado pelo robô ou por uma versão mais nova do mesmo formato) passa intacto: nunca é apagado */
+    n.extras = {};
+    Object.keys(d).forEach(function(k){ if(CHAVES_DOC.indexOf(k) < 0) n.extras[k] = JSON.parse(JSON.stringify(d[k])); });
     return n;
   }
   /* só troca o estado depois que a cópia inteira ficou pronta; se falhar, o estado atual fica intacto */
@@ -7059,6 +7063,8 @@
     if(n.tetos) estado.tetos = n.tetos; else delete estado.tetos;   /* financeiro: só aparece no .json quando há tetos */
     if(n.desafios) estado.desafios = n.desafios; else delete estado.desafios;
     if(n.sobraPainelVisto) estado.sobraPainelVisto = true; else delete estado.sobraPainelVisto;   /* só aparece no .json quando é verdade */
+    Object.keys(estado).forEach(function(k){ if(CHAVES_DOC.indexOf(k) < 0) delete estado[k]; });
+    Object.keys(n.extras).forEach(function(k){ estado[k] = n.extras[k]; });
     estado.meses = n.meses;
     trocaAuto = n.trocaAuto && n.trocaAuto.total ? {rel:n.trocaAuto, antes:JSON.stringify(d)} : null;
     separarPorTipo();
