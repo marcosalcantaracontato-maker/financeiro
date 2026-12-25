@@ -123,7 +123,7 @@ await linha().locator("button.pegar").press("Enter"); await p.click(".pop button
 lig = await p.evaluate(() => { const d = orcamentoApp.dados(); return d.meses.find(x => x.id === d.ativo).itens[0]; });
 assert.strictEqual(lig.dv, undefined);
 await linha().locator("button.pegar").press("Enter"); await p.click(".pop button:has-text('Ligar a uma dívida…')"); await p.click(".pop button:has-text('Nubank')");
-await linha().locator("button.pegar").press("Enter"); await p.click(".pop button:has-text('Guardar numa caixinha…')"); await p.click(".pop button:has-text('Viagem')");
+await linha().locator("button.pegar").press("Enter"); await p.click(".pop button:has-text('Guardar para um sonho ou investimento…')"); await p.click(".pop button:has-text('Viagem')");
 lig = await p.evaluate(() => { const d = orcamentoApp.dados(); return d.meses.find(x => x.id === d.ativo).itens[0]; });
 assert.deepStrictEqual([lig.cx, lig.dv], ["cxV", undefined]);          // e o contrário também
 console.log("dividas (linha): ok");
