@@ -101,11 +101,11 @@ await p.click("#tPainel"); await p.waitForSelector("#dividas:not(.oculto)");
 await p.click("#dividas .dvCard:has-text('Loja') button:text('Excluir…')");
 await p.waitForFunction(() => !/Loja/.test(document.getElementById("listaDividas").innerText));
 assert.strictEqual(await p.evaluate(() => orcamentoApp.dados().meses[0].itens.filter(i => i.nome === "Pagamento da dívida Loja" && !i.dv).length), 1);   // lançamento fica, sem ligação
-await p.click("#dividas .visao button[data-v=caixinhas]"); await p.waitForSelector("#caixas:not(.oculto)");
+await p.click("#dividas .visao button[data-v=sonhos]"); await p.waitForSelector("#caixas:not(.oculto)");
 assert(await p.isHidden("#dividas"));
 await p.keyboard.press("Escape");
-// voltar para Caixinhas no trilho
-await p.click("#tVista button[data-v=caixinhas]");
+// voltar para Sonhos no trilho
+await p.click("#tVista button[data-v=sonhos]");
 assert.deepStrictEqual(await p.$$eval("#tLista .tCx .nomeT", l => l.map(x => x.textContent)), ["Viagem"]);
 console.log("dividas (tela): ok");
 
