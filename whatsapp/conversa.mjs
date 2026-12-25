@@ -25,6 +25,7 @@ const AJUDA = `O que dá para pedir:
 • Corrigir: "muda o almoço para 38", "era Transporte", "apaga o último", ou "desfaz"
 • Tetos: "teto de Despesas Pessoais 10%", "tetos", "tira o teto de Lazer"
 • Desafios: "desafio 30 dias sem delivery", "desafio academia 20 dias", "fui na academia hoje", "desafios"
+• Mês ou cenário novo: "cria o mês Janeiro 2.0 com tudo dos outros meses como pendente, entrada 4 mil, sem sobra", "põe no Janeiro 2.0 tudo dos outros meses"
 • Cenários: "se a renda cair para 5 mil a partir de janeiro, até quando a reserva aguenta?"
 • Nota: responda a uma confirmação com "obs: presente da festa"
 • "revisar": passa pelos itens de "A conferir" um por vez ("pula" vai para o próximo)
@@ -166,9 +167,11 @@ const TETO = { type: "object", required: ["op", "alvo", "pct"], properties: { op
 const DESAFIO = { type: "object", required: ["op", "id", "nome", "tipo", "alvo", "palavra", "meta", "inicio", "data"], properties: {
   op: { enum: ["", "criar", "editar", "marcar", "desmarcar", "encerrar", "reabrir", "excluir", "consultar"] }, id: { type: "string" }, nome: { type: "string" },
   tipo: { enum: ["", "sem", "marcar"] }, alvo: { type: "string" }, palavra: { type: "string" }, meta: { type: "integer" }, inicio: { type: "string" }, data: { type: "string" } } };
+const MESNOVO = { type: "object", required: ["nome", "tipo", "copiar", "status", "entrada", "sobra"], properties: {
+  nome: { type: "string" }, tipo: { enum: ["", "real", "cenario"] }, copiar: { type: "string" }, status: { type: "string" }, entrada: { type: "number" }, sobra: { type: "boolean" } } };
 const CENARIO = { type: "object", required: ["renda", "gasto", "inicio", "reserva"], properties: { renda: { type: "number" }, gasto: { type: "number" }, inicio: { type: "string" }, reserva: { type: "array", items: { type: "string" } } } };
-export const ESQUEMA = JSON.stringify({ type: "object", required: ["acao", "itens", "alvos", "caixas", "dividas", "tetos", "desafios", "cenario", "resposta", "certeza", "duvida", "conteudo"], properties: {
-  acao: { enum: ["lancar", "status", "corrigir", "caixinha", "divida", "teto", "desafio", "cenario", "consulta", "resposta_duvida", "conversa"] }, caixas: { type: "array", items: CAIXA }, dividas: { type: "array", items: DIVIDA }, tetos: { type: "array", items: TETO }, desafios: { type: "array", items: DESAFIO }, cenario: CENARIO,
+export const ESQUEMA = JSON.stringify({ type: "object", required: ["acao", "itens", "alvos", "caixas", "dividas", "tetos", "desafios", "cenario", "mesNovo", "resposta", "certeza", "duvida", "conteudo"], properties: {
+  acao: { enum: ["lancar", "status", "corrigir", "caixinha", "divida", "teto", "desafio", "cenario", "mes", "consulta", "resposta_duvida", "conversa"] }, mesNovo: MESNOVO, caixas: { type: "array", items: CAIXA }, dividas: { type: "array", items: DIVIDA }, tetos: { type: "array", items: TETO }, desafios: { type: "array", items: DESAFIO }, cenario: CENARIO,
   itens: { type: "array", items: ITEM },
   alvos: { type: "array", items: { type: "object", required: ["n", "novoStatus", "nome", "valor", "cat", "apagar"], properties: {
     n: { type: "integer" }, novoStatus: { type: "string" }, nome: { type: "string" }, valor: { type: "number" }, cat: { type: "string" }, apagar: { type: "boolean" } } } },
@@ -184,6 +187,7 @@ Escolha UMA ação:
 - "teto": definir/mudar o teto de gasto (% da entrada do mês) de um grupo, categoria ou subcategoria ("teto de Despesas Pessoais 10%"), remover ("tira o teto de Lazer") ou mudar o aviso ("avisa com 70%") → "tetos": uma operação por teto pedido, cada uma com op definir|remover|alerta, "alvo" = id EXATO do grupo (lista GRUPOS) ou da categoria/subcategoria (lista CATEGORIAS), "pct" = a porcentagem (em alerta, o % do aviso). Fora de "teto": "tetos" [].
 - "desafio": criar ("desafio 30 dias sem delivery" → tipo "sem", alvo = id da categoria/grupo e/ou palavra; "desafio academia 20 dias" → tipo "marcar"), marcar um dia cumprido ("fui na academia hoje" → op marcar, id do desafio, data AAAA-MM-DD), desmarcar, editar (nome, meta), encerrar, reabrir, excluir ou consultar → preencha "desafios" com uma operação por desafio pedido. "meta" em dias (0 = sem meta; -1 = não mudar). "inicio" AAAA-MM-DD ("" = hoje). Fora de "desafio": "desafios" [].
 - "cenario": simulação "e se" de renda × reserva ("se a renda cair para 5 mil a partir de janeiro, até quando a reserva aguenta?") → "cenario": renda (por mês), gasto (por mês; 0 = usar a média dos últimos meses), inicio (nome do mês em português; "" = o próximo), reserva (ids das caixinhas; [] = todas). O código faz a conta. Fora de "cenario": renda 0, gasto 0, inicio "", reserva [].
+- "mes": criar um mês ou cenário com NOME LIVRE ("cria o mês Janeiro 2.0", "faz uma versão 2 de janeiro") e/ou copiar para um mês/cenário (novo ou da lista MESES) os itens de outros meses ("põe nele tudo que existe nos outros meses, tudo pendente") → "mesNovo": nome (como ele disse; se já existe em MESES, o nome EXATO de lá), tipo ("real", "cenario" ou "" = o código decide: nome fora do calendário vira cenário), copiar ("" = não copia; "tudo" = os itens de todos os outros meses reais, qualquer status, um por nome; ou o nome de UM mês de origem), status (id EXATO da lista STATUS que os itens copiados recebem; "" = sem status), entrada (valor da entrada do mês novo; -1 = não disse), sobra (true só se pedir para trazer a sobra do mês anterior; "não pega sobra" = false). Isso EXISTE e funciona: nunca responda que só dá para usar meses do calendário. Fora de "mes": mesNovo com nome "", tipo "", copiar "", status "", entrada -1, sobra false.
 - "resposta_duvida": a mensagem responde à DÚVIDA PENDENTE (se houver) → "itens" finais completos do lançamento original, já corrigidos com a resposta.
 - "consulta": pergunta sobre os dados → responda em "resposta", curto (WhatsApp), usando SÓ os números dos DADOS (não recalcule nada que já esteja lá; some só o que for pedido). Se não der para responder com os dados, diga. Listas: SEMPRE um item por linha começando com "• " (nunca vários itens na mesma linha separados por vírgula ou "·"), com um título por seção. Nunca diga que não pode mudar o formato das respostas.
 - "conversa": cumprimento, agradecimento ou algo fora de finanças → "resposta" curta e cordial; nada muda.
@@ -226,6 +230,8 @@ ${X.lista(doc)}
 DÍVIDAS (id | nome | falta | total | prazo):
 ${Y.lista(doc)}
 
+MESES (nome | tipo): ${doc.meses.map(m => m.nome + " | " + (m.tipo === "cenario" ? "cenário" : "real")).join(" ; ")}
+
 GRUPOS (id | nome): ${doc.grupos.map(g => g.id + " | " + g.nome).join(" ; ")}
 
 TETOS (alvo | % | situação do mês atual): ${(() => { const m = C.mesAtual(doc, msg.quando); return m && T.situacao(doc, m).length ? T.situacao(doc, m).map(x => x.alvo + " | " + x.pct + "% | " + linhaTeto(x)).join(" ; ") : "(nenhum)"; })()}
@@ -267,6 +273,54 @@ function confirmacao(doc, itens, agora){
   const dvsUsadas = [...new Set(itens.filter(i => i.dv && i.destino === "mes").map(i => i.dv))].map(id => (doc.dividas || []).find(x => x.id === id)).filter(Boolean);
   const av = alertasTetos(doc, itens).concat(quebrasDesafio(doc, itens, agora));
   return `${l.join("\n")}${av.length ? "\n" + av.join("\n") : ""}${cxsUsadas.length ? "\n" + cxsUsadas.map(c => X.texto(doc, c)).join("\n") : ""}${dvsUsadas.length ? "\n" + dvsUsadas.map(x => Y.texto(doc, x)).join("\n") : ""}\n${rodape(doc, agora, itens.filter(i => i.destino !== "vida").map(i => i.mes))}\nErrado? responda "desfaz" ou diga o que corrigir.\n${C.SITE}`;
+}
+
+/* mês ou cenário com nome livre e/ou cópia dos itens de outros meses (um por nome; vale a versão do mês mais novo;
+   linhas de mesmo nome dentro do mesmo mês vêm todas). Só acrescenta o que o destino ainda não tem pelo nome,
+   então repetir o pedido não duplica nada. */
+export function mesNovo(doc, o){
+  const nome = String(o.nome || "").trim().replace(/\s+/g, " ");
+  if(!nome) return { mudou: false, resposta: "❓ Qual o nome do mês?" };
+  const st = o.status && doc.status.some(s => s.id === o.status) ? o.status : null;
+  let m = doc.meses.find(x => norm(x.nome) === norm(nome)), criado = false;
+  if(!m){
+    const tipo = o.tipo === "real" || o.tipo === "cenario" ? o.tipo : L.nomeMes(nome) ? "real" : "cenario";
+    const reais = doc.meses.filter(x => x.tipo !== "cenario"), ent = o.entrada >= 0 ? Math.round(o.entrada * 100) / 100 : 0;
+    m = { id: idNovo("mes"), nome, tipo, entrada: ent, entradas: [{ nome: "Entrada", valor: ent }], baseSaidas: false,
+      sobraAnterior: tipo === "real" && o.sobra && reais.length ? "pendente" : "nao", transferencias: [], itens: [{ nome: "", valor: 0, cat: null, status: null }] };
+    doc.meses.splice(tipo === "real" ? reais.length : doc.meses.length, 0, m);   /* a ordem guardada é reais, depois cenários */
+    criado = true;
+  }
+  let n = 0;
+  if(o.copiar){
+    const outros = doc.meses.filter(x => x !== m && x.tipo !== "cenario");
+    const fontes = norm(o.copiar) === "tudo" ? outros.reverse() : doc.meses.filter(x => x !== m && norm(x.nome) === norm(o.copiar));
+    if(!fontes.length) return { mudou: criado, resposta: (criado ? `🗓️ "${m.nome}" criado, mas ` : "") + `não achei o mês "${o.copiar}" para copiar.` };
+    const vistos = new Set(m.itens.filter(it => it.nome).map(it => norm(it.nome)));
+    for(const f of fontes){
+      const doMes = new Set();
+      for(const it of f.itens){
+        const k = norm(it.nome);
+        if(!k || vistos.has(k)) continue;
+        doMes.add(k);
+        const r = { nome: it.nome.trim(), valor: it.valor || 0, cat: it.cat || null, status: st }, det = {};
+        if(it.cx) r.cx = it.cx;
+        if(it.dv) r.dv = it.dv;
+        for(const c in it.det || {}) if(c !== "ref" && c !== "obs" && c !== "data") det[c] = it.det[c];
+        if(Object.keys(det).length) r.det = det;
+        let p = m.itens.length;
+        while(p > 0 && L.vazio(m.itens[p - 1])) p--;
+        m.itens.splice(p, 0, r); n++;
+      }
+      doMes.forEach(k => vistos.add(k));
+    }
+  }
+  const oQue = m.tipo === "cenario" ? "Cenário" : "Mês";
+  const partes = [criado ? `🗓️ ${oQue} "${m.nome}" criado` : `🗓️ ${oQue} "${m.nome}"`,
+    o.copiar ? (n ? `${n} ${n === 1 ? "item copiado" : "itens copiados"}${st ? " como " + nomeSt(doc, st) : ""}` : "já tinha todos os itens: nada a copiar") : "",
+    criado && o.entrada >= 0 ? "entrada " + C.brl(m.entrada) : "", criado ? (m.sobraAnterior === "pendente" ? "sobra do mês anterior a decidir" : "sem sobra de outros meses") : "",
+    !criado && o.entrada >= 0 ? "a entrada de um mês que já existe eu não troco por aqui: ajuste no site" : ""].filter(Boolean);
+  return { mudou: criado || n > 0, resposta: partes.join(" · ") + "\n" + C.textoResumo(doc, m) + (criado || n ? "\n" + C.SITE : "") };
 }
 
 /* acha no documento atual o lançamento que a linha apontava (por onde + nome + valor; a posição pode ter mudado) */
@@ -322,6 +376,7 @@ export function executar(a, doc, ctx){
     return n ? { mudou: true, resposta: `📝 Nota guardada em ${n === 1 ? "1 lançamento" : n + " lançamentos"}: "${a.texto}"\n${C.SITE}`, situacao: "consulta" }
       : { mudou: false, resposta: "Não achei o lançamento para pôr a nota. Responda (citando) à confirmação dele com \"obs: …\".", situacao: "consulta" };
   }
+  if(a.acao === "mes") return { ...mesNovo(doc, a.mesNovo || {}), situacao: "consulta" };
   if(a.acao === "cenario"){
     const o = a.cenario || {}, ids = (o.reserva || []).filter(id => (doc.caixinhas || []).some(c => c.id === id));
     if(!(o.renda >= 0)) return { mudou: false, resposta: "❓ Qual seria a renda por mês?", situacao: "consulta" };
