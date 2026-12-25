@@ -614,6 +614,15 @@
   .cx table.lanc th{position:static;font-weight:500;color:var(--tinta2);text-transform:uppercase;letter-spacing:.04em;border-bottom:1px solid var(--tinta)}
   .cx table.lanc th:first-child,.cx table.lanc td:first-child{text-align:left}
   .cxVazio{color:var(--tinta2);margin:var(--e4) 0}
+  /* v12: seções de prazo dos sonhos (painel e trilho) e sonho realizado */
+  .cxSec,.tSec{display:flex;justify-content:space-between;align-items:baseline;gap:var(--e2);flex-wrap:wrap;font-family:var(--mono);font-size:var(--t-rot);font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--tinta)}
+  .cxSec{margin:var(--e5) 0 var(--e3);padding-bottom:var(--e2);border-bottom:1px solid var(--tinta)}
+  .cxSec:first-child{margin-top:var(--e3)}
+  .tSec{margin:var(--e4) 0 var(--e2)}
+  .tSec:first-child{margin-top:0}
+  .cxSec span + span,.tSec span + span{font-weight:500;color:var(--tinta2)}
+  .tCx .acoesT .larga{grid-column:1 / -1}
+  .tCx.feito .meta,.cx.feito .det{text-transform:none;letter-spacing:0}
   .cx .l1 .pegar{flex:0 0 auto}
   .cxSubs{margin-left:var(--e6);border-left:1px solid var(--fio)}
   .cxSubs .cx{border-top:1px solid var(--fio);padding-left:var(--e4)}
@@ -885,8 +894,8 @@
     .passos{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:var(--e3)}
   }
   .ferramentas .tecla:disabled{opacity:.55;cursor:default;transform:none}
-  @media (min-width:1280px){ #fCaixas,#fDividas{display:none} }   /* tela larga: o trilho mostra os dois totais */
-  .ferramentas #fCaixas .v,.ferramentas #fDividas .v{font-weight:500;margin-left:var(--e1)}
+  @media (min-width:1280px){ #fSonhos,#fInvest,#fDividas{display:none} }   /* tela larga: o trilho mostra os dois totais */
+  .ferramentas #fSonhos .v,.ferramentas #fInvest .v,.ferramentas #fDividas .v{font-weight:500;margin-left:var(--e1)}
   /* tela larga: as ferramentas ocupam o vazio à direita do saldo, no topo fixo */
   @media (min-width:900px){
     .juiz{flex-wrap:nowrap;align-items:flex-end}
@@ -980,7 +989,7 @@
   #listaCaixas,#listaDividas{margin-top:var(--e6)}
   /* seletor de dois lados (Caixinhas | Dívidas): caixa com borda, lado ativo preenchido — parece botão e mostra que alterna */
   .visao.seg{gap:0;border:1px solid var(--tinta);border-bottom-width:3px;background:var(--papel2)}
-  .visao.seg button{flex:1 1 0;min-height:var(--btn-sec);padding:0 var(--e3);border:0;border-radius:0;background:transparent;color:var(--tinta);font-weight:700;cursor:pointer;
+  .visao.seg button{flex:1 1 auto;min-width:0;white-space:nowrap;min-height:var(--btn-sec);padding:0 var(--e2);border:0;border-radius:0;background:transparent;color:var(--tinta);font-weight:700;cursor:pointer;
     transition:background var(--snap) var(--ease-snap)}
   .visao.seg button + button{border-left:1px solid var(--tinta)}
   .visao.seg button:hover{background:var(--papel)}
@@ -1061,7 +1070,7 @@
   <div class="fita-in">
     <div class="paginas" id="paginas" role="group" aria-label="Grupos de meses"></div>
     <div class="abas" id="abas" role="tablist" aria-label="Meses"></div>
-    <button class="aba vidaAba" id="btnVida" type="button" title="Sonhos, projetos, obrigações e tarefas fora dos meses. Nada daqui entra nos números dos meses."><span class="an">Gestão da Vida</span><span class="as" id="vidaQtd"></span></button>
+    <button class="aba vidaAba oculto" id="btnVida" type="button" title="Sonhos, projetos, obrigações e tarefas fora dos meses. Nada daqui entra nos números dos meses."><span class="an">Gestão da Vida</span><span class="as" id="vidaQtd"></span></button>
     <div class="fitaAcoes">
       <button class="tecla" id="btnNovoMes" type="button" aria-haspopup="menu">+ Novo mês</button>
       <button class="tecla" id="btnMeses" type="button" aria-haspopup="menu" title="Mudar a ordem, excluir, marcar como cenário">Organizar <span class="qtd" id="qtdMeses">1</span></button>
@@ -1107,7 +1116,7 @@
       <div class="cel"><dt>Saídas</dt><dd id="resumo"><span id="resumoV">R$ 0,00</span><span class="sub" id="resumoSub"></span></dd></div>
       <div class="cel"><dt>Já pago</dt><dd id="rgPago">—</dd></div>
       <div class="cel"><dt>Adiados</dt><dd><i class="farol oculto" id="farolPend" aria-hidden="true"></i><button class="atalho pend zero" id="pendTopo" type="button" title="Abrir os itens adiados">R$ 0,00</button></dd></div>
-      <div class="cel celCaixas"><dt>Caixinhas</dt><dd><button class="atalho" id="rgCaixas" type="button" title="Abrir as caixinhas">R$ 0,00</button></dd></div>    </dl>
+      <div class="cel celCaixas"><dt>Guardado</dt><dd><button class="atalho" id="rgCaixas" type="button" title="Abrir sonhos e investimentos">R$ 0,00</button></dd></div>    </dl>
     <div class="barra" id="barra" role="img" aria-label="Composição das saídas por categoria"></div>
     <div class="legLinha">
       <div class="visao oculto" id="visao" role="group" aria-label="Barra e legenda por"><button type="button" data-v="grupo">Grupos</button><button type="button" data-v="categoria">Categorias</button></div>
@@ -1117,10 +1126,11 @@
       <button class="tecla" id="fSobra" type="button">Distribuir sobra…</button>
       <button class="tecla" id="fAgrupar" type="button" title="Ordenar os itens do mês por grupo e categoria">Ordenar…</button>
       <button class="tecla" id="fComparar" type="button" title="Ver todos os meses lado a lado">Comparar</button>
-      <button class="tecla" id="fCaixas" type="button">Caixinhas</button>
+      <button class="tecla" id="fSonhos" type="button">Sonhos</button>
+      <button class="tecla" id="fInvest" type="button">Investimentos</button>
       <button class="tecla" id="fDividas" type="button" title="Falta pagar nas dívidas — clique para abrir">Dívidas</button>
       <button class="tecla" id="fAjustes" type="button" title="Criar, renomear e colorir categorias e status">Categorias…</button>
-      <button class="tecla" id="fSelecionar" type="button" title="Marcar vários lançamentos e guardar em caixinha ou criar caixinhas de uma vez">Marcar vários…</button>
+      <button class="tecla" id="fSelecionar" type="button" title="Marcar vários lançamentos e guardar para um sonho ou transformá-los em sonhos de uma vez">Marcar vários…</button>
     </div>
   </div>
 </div>
@@ -1198,8 +1208,8 @@
   <div class="barraSel oculto" id="barraSel" role="region" aria-label="Lançamentos marcados">
     <span class="info" id="selInfo" aria-live="polite"></span>
     <button class="tecla" id="selTodos" type="button">Marcar todos</button>
-    <button class="tecla" id="selGuardar" type="button">Guardar em caixinha…</button>
-    <button class="tecla" id="selCriar" type="button">Criar caixinhas…</button>
+    <button class="tecla" id="selGuardar" type="button">Guardar para…</button>
+    <button class="tecla" id="selCriar" type="button">Virar sonho…</button>
     <button class="tecla" id="selMais" type="button" aria-haspopup="menu" title="Mudar categoria, mudar status ou excluir os lançamentos marcados">Mais ações…</button>
     <button class="tecla pri" id="selSair" type="button">Concluir</button>
   </div>
@@ -1245,31 +1255,31 @@
   </div>
 </div>
 
-<aside class="trilho" id="trilho" aria-label="Caixinhas" data-o="7">
+<aside class="trilho" id="trilho" aria-label="Sonhos" data-o="7">
   <div class="tCab" id="tCab">
-    <div class="visao seg" id="tVista" role="group" aria-label="Mostrar no trilho"><button type="button" data-v="caixinhas" aria-pressed="true">Caixinhas</button><button type="button" data-v="dividas" aria-pressed="false">Dívidas</button></div>
-    <div class="l"><button class="tecla pri" id="tNova" type="button" title="Criar uma caixinha">Nova caixinha</button></div>
-    <div class="tTot"><span class="tRef" id="tRef">Previsto</span><span class="num-rola" id="tTotal">R$ 0,00</span></div>
+    <div class="visao seg" id="tVista" role="group" aria-label="Mostrar no trilho"><button type="button" data-v="sonhos" aria-pressed="true">Sonhos</button><button type="button" data-v="investimentos" aria-pressed="false">Investimentos</button><button type="button" data-v="dividas" aria-pressed="false">Dívidas</button></div>
+    <div class="l"><button class="tecla pri" id="tNova" type="button" title="Criar um sonho">Novo sonho</button></div>
+    <div class="tTot"><span class="tRef" id="tRef">Guardado</span><span class="num-rola" id="tTotal">R$ 0,00</span></div>
   </div>
   <div class="tLista" id="tLista"></div>
   <div class="tPe"><button class="tecla" id="tPainel" type="button">Abrir painel completo</button></div>
 </aside>
 
-<div class="cheio oculto" id="caixas" role="dialog" aria-label="Caixinhas">
-  <div class="cheio-topo"><h2>Caixinhas</h2><div class="visao seg" role="group" aria-label="Alternar painel"><button type="button" data-v="caixinhas" aria-pressed="true">Caixinhas</button><button type="button" data-v="dividas" aria-pressed="false">Dívidas</button></div><button class="tecla pri" id="novaCaixa" type="button">Nova caixinha</button><button class="tecla" id="fecharCaixas" type="button">Fechar</button></div>
+<div class="cheio oculto" id="caixas" role="dialog" aria-label="Sonhos e investimentos">
+  <div class="cheio-topo"><h2 id="cxTitulo">Sonhos</h2><div class="visao seg" role="group" aria-label="Alternar painel"><button type="button" data-v="sonhos" aria-pressed="true">Sonhos</button><button type="button" data-v="investimentos" aria-pressed="false">Investimentos</button><button type="button" data-v="dividas" aria-pressed="false">Dívidas</button></div><button class="tecla pri" id="novaCaixa" type="button">Novo sonho</button><button class="tecla" id="fecharCaixas" type="button">Fechar</button></div>
   <div class="painel">
     <div class="cxResumo"><strong class="num-rola" id="cxTotal">R$ 0,00</strong><span class="rot" id="cxTotalSub"></span></div>
     <p class="rot" id="caixasRef"></p>
-    <p class="nota">Dinheiro separado para um objetivo: existe, mas não entra na sobra do mês. <b>Guardar</b> cria um item de saída no mês, ligado à caixinha; <b>resgatar</b> cria uma entrada. O saldo soma os meses reais até o mês aberto — cenários não mexem nas caixinhas.</p>
+    <p class="nota" id="cxNota"></p>
     <div id="listaCaixas"></div>
   </div>
 </div>
 
 <div class="cheio oculto" id="dividas" role="dialog" aria-label="Dívidas">
-  <div class="cheio-topo"><h2>Dívidas</h2><div class="visao seg" role="group" aria-label="Alternar painel"><button type="button" data-v="caixinhas" aria-pressed="false">Caixinhas</button><button type="button" data-v="dividas" aria-pressed="true">Dívidas</button></div><button class="tecla pri" id="novaDivida" type="button">Nova dívida</button><button class="tecla" id="fecharDividas" type="button">Fechar</button></div>
+  <div class="cheio-topo"><h2>Dívidas</h2><div class="visao seg" role="group" aria-label="Alternar painel"><button type="button" data-v="sonhos" aria-pressed="false">Sonhos</button><button type="button" data-v="investimentos" aria-pressed="false">Investimentos</button><button type="button" data-v="dividas" aria-pressed="true">Dívidas</button></div><button class="tecla pri" id="novaDivida" type="button">Nova dívida</button><button class="tecla" id="fecharDividas" type="button">Fechar</button></div>
   <div class="painel">
     <div class="cxResumo"><strong class="num-rola" id="dvTotal">R$ 0,00</strong><span class="rot" id="dvTotalSub"></span></div>
-    <p class="nota">O que você deve e vai pagando aos poucos — separado das caixinhas. <b>Pagar</b> cria um item de saída no mês, ligado à dívida; <b>aumentar</b> soma ao total devido sem mexer na sobra. Em aberto ficam em cima; quitadas, embaixo.</p>
+    <p class="nota">O que você deve e vai pagando aos poucos — separado dos sonhos e dos investimentos. <b>Pagar</b> cria um item de saída no mês, ligado à dívida; <b>aumentar</b> soma ao total devido sem mexer na sobra. Em aberto ficam em cima; quitadas, embaixo.</p>
     <div id="listaDividas"></div>
   </div>
 </div>
@@ -2244,7 +2254,8 @@
   $("fSobra").addEventListener("click", function(e){ e.stopPropagation(); var m = mes(); escolherItemParaSobra(this, m.entrada - saidasDe(m)); });
   $("fAgrupar").addEventListener("click", function(e){ e.stopPropagation(); menuAgrupar(this); });
   $("fComparar").addEventListener("click", function(){ abrirComparativo(); });
-  $("fCaixas").addEventListener("click", function(){ abrirCaixas(); });
+  $("fSonhos").addEventListener("click", function(){ abrirCaixas(null, "sonhos"); });
+  $("fInvest").addEventListener("click", function(){ abrirCaixas(null, "investimentos"); });
   $("fAjustes").addEventListener("click", function(){ abrirAjustes(); });
   /* a altura real da faixa do menu alimenta --hMenu (trilho, painéis e cabeçalho da tabela começam abaixo dela) */
   if(window.ResizeObserver) new ResizeObserver(function(){ alturaTopo(); }).observe($("menu"));
@@ -2291,8 +2302,14 @@
         fazer:function(b){
           if(sobra < 0){ escolherItemParaSobra(b, sobra); return; }
           var op = [{cabeca:"Destinar " + fmt(sobra)}];
-          folhasCx().forEach(function(cx){ op.push({texto:"Guardar em “" + nomeCompletoCx(cx) + "”", traco:corCx(cx), acao:function(){ setTimeout(function(){ guardarEm(b, cx, sobra); }, 0); }}); });
-          op.push({texto:"Nova caixinha…", acao:function(){ setTimeout(function(){ novaCaixa(b, function(cx){ guardarEm(b, cx, sobra); }); }, 0); }});
+          [["sonho", "Sonhos"], ["investimento", "Investimentos"]].forEach(function(t){
+            var l = folhasCx().filter(function(cx){ return tipoCx(cx) === t[0] && !cx.fim; });
+            if(l.length) op.push({cabeca:t[1]});
+            l.forEach(function(cx){ op.push({texto:"Guardar em “" + nomeCompletoCx(cx) + "”", traco:corCx(cx), acao:function(){ setTimeout(function(){ guardarEm(b, cx, sobra); }, 0); }}); });
+          });
+          op.push({sep:true});
+          op.push({texto:"Novo sonho…", acao:function(){ setTimeout(function(){ novaCaixa(b, function(cx){ guardarEm(b, cx, sobra); }, null, "sonho"); }, 0); }});
+          op.push({texto:"Novo investimento…", acao:function(){ setTimeout(function(){ novaCaixa(b, function(cx){ guardarEm(b, cx, sobra); }, null, "investimento"); }, 0); }});
           op.push({sep:true});
           op.push({texto:"Somar num item do mês…", acao:function(){ escolherItemParaSobra(b, sobra); }});
           popup(b, op);
@@ -2533,9 +2550,9 @@
     var cxDoItem = item.cx ? caixaDe(item.cx) : null;
     if(cxDoItem){
       var tag = document.createElement("button"); tag.type = "button"; tag.className = "cxTag";
-      tag.title = "Guardado na caixinha “" + cxDoItem.nome + "” — clique para abrir";
+      tag.title = "Guardado para “" + cxDoItem.nome + "” — clique para abrir";
       var tagI = document.createElement("i"); tagI.style.setProperty("--c", corCx(cxDoItem));
-      tag.append(tagI, document.createTextNode("Caixinha · " + nomeCompletoCx(cxDoItem)));
+      tag.append(tagI, document.createTextNode((ehSonho(cxDoItem) ? "Sonho · " : "Investimento · ") + nomeCompletoCx(cxDoItem)));
       tag.addEventListener("click", function(e){ e.stopPropagation(); abrirCaixas(cxDoItem.id); });
       td2.appendChild(tag);
     }
@@ -3109,11 +3126,11 @@
       {texto:"Mover para o fim do bloco", desabilitado: i === ultimo || vistaMexida(), lado: vistaMexida() ? "com filtro" : "", acao:function(){ moverItem(item, ultimo); }},
       {sep:true},
       item.cx && caixaDe(item.cx)
-        ? {texto:"Desligar da caixinha “" + caixaDe(item.cx).nome + "”", acao:function(){
+        ? {texto:"Desligar de “" + caixaDe(item.cx).nome + "”", acao:function(){
             var era = item.cx; item.cx = null; desenharLinhas(); calcular();
             avisoRapido("“" + nomeDe(item) + "” não está mais ligado à caixinha", {rotulo:"Desfazer", tempo:6000, acao:function(){ item.cx = era; desenharLinhas(); calcular(); }});
           }}
-        : {texto:"Guardar numa caixinha…", acao:function(){ setTimeout(function(){ menuLigarCaixa(botao, item); }, 0); }},
+        : {texto:"Guardar para um sonho ou investimento…", acao:function(){ setTimeout(function(){ menuLigarCaixa(botao, item); }, 0); }},
       item.dv && dividaDe(item.dv)
         ? {texto:"Desligar da dívida “" + dividaDe(item.dv).nome + "”", acao:function(){
             var era = item.dv; delete item.dv; desenharLinhas(); calcular(); gravarAgora();
@@ -3552,9 +3569,12 @@
     elQtd.textContent = String(estado.meses.length);
     desenharFita(); desenharFerramentas(); desenharPassos();
     var sm = $("saldoMini"); sm.textContent = (saldo < -0.005 ? "falta " : "sobra ") + fmt(Math.abs(saldo)); sm.classList.toggle("neg", saldo < -0.005);
-    var fc = $("fCaixas"); fc.textContent = "Caixinhas"; var fv = document.createElement("span"); fv.className = "v"; fv.textContent = "· " + fmt(totalCaixas()); fc.appendChild(fv);
-    rolar($("rgCaixas"), fmt(totalCaixas()));
-    $("rgCaixas").title = estado.caixinhas.length ? "Previsto nas " + plural(estado.caixinhas.length, "caixinha", "caixinhas") + " até este mês — clique para abrir" : "Criar uma caixinha";
+    var gS = guardadoDaVista("sonhos").efetivo, gI = guardadoDaVista("investimentos").efetivo;
+    [["fSonhos", "Sonhos", gS], ["fInvest", "Investimentos", gI]].forEach(function(x){
+      var fc = $(x[0]); fc.textContent = x[1]; var fv = document.createElement("span"); fv.className = "v"; fv.textContent = "· " + fmt(x[2]); fc.appendChild(fv);
+    });
+    rolar($("rgCaixas"), fmt(gS + gI));
+    $("rgCaixas").title = estado.caixinhas.length ? "Já guardado: " + fmt(gS) + " em sonhos e " + fmt(gI) + " em investimentos — clique para abrir" : "Criar um sonho";
     desenharCaixas();
     var tfDv = DV.totalFalta(estado, m.id);
     var fd = $("fDividas"); fd.textContent = "Dívidas"; var fdv = document.createElement("span"); fdv.className = "v"; fdv.textContent = "· " + fmt(tfDv); fd.appendChild(fdv);
@@ -4487,6 +4507,62 @@
   function metaCx(cx){ return temSubs(cx) ? subsDe(cx).reduce(function(t, s){ return t + (s.meta || 0); }, 0) : (cx.meta || 0); }
   function folhasCx(){ return estado.caixinhas.filter(function(c){ return !temSubs(c); }); }
   function principaisCx(){ return estado.caixinhas.filter(function(c){ return !c.pai; }); }
+  /* v12: a caixinha é um sonho (guardar para comprar) ou um investimento (guardar para ficar) — regras em sonhos.js */
+  var SECOES = [["curto", "Curto prazo · até 3 meses"], ["medio", "Médio prazo · até 1 ano"], ["longo", "Longo prazo"], ["sem", "Sem prazo"]];
+  var vistaCx = "sonhos";   /* a última das duas vistas de dinheiro guardado que esteve aberta */
+  function tipoCx(cx){ return sonhosCalc.tipoDe(estado, cx); }
+  function ehSonho(cx){ return tipoCx(cx) === "sonho"; }
+  function nomeTipo(v, plural){ return v === "investimentos" ? (plural ? "Investimentos" : "investimento") : (plural ? "Sonhos" : "sonho"); }
+  /* o que a vista mostra, em blocos: seções de prazo e "Realizados" nos sonhos; um bloco só nos investimentos */
+  function blocosDaVista(v){
+    var g = sonhosCalc.grupos(estado, hojeISO().slice(0, 7));
+    if(v === "investimentos") return g.investimentos.length ? [{titulo:"", lista:g.investimentos}] : [];
+    var b = SECOES.map(function(x){ return {titulo:x[1], lista:g[x[0]]}; }).filter(function(x){ return x.lista.length; });
+    if(g.realizados.length) b.push({titulo:"Realizados", lista:g.realizados, realizados:true});
+    return b;
+  }
+  function somaGuardado(lista){
+    var t = {efetivo:0, aGuardar:0, meta:0};
+    lista.forEach(function(cx){ var q = saldoCaixa(cx); t.efetivo += q.efetivo; t.aGuardar += q.prev; t.meta += metaCx(cx); });
+    return t;
+  }
+  function guardadoDaVista(v){ return somaGuardado(blocosDaVista(v).filter(function(b){ return !b.realizados; }).reduce(function(l, b){ return l.concat(b.lista); }, [])); }
+  function cabecaSecao(classe, bloco){
+    var h = document.createElement("div"); h.className = classe;
+    var a = document.createElement("span"); a.textContent = bloco.titulo; h.appendChild(a);
+    if(!bloco.realizados){
+      var t = somaGuardado(bloco.lista), b = document.createElement("span");
+      b.textContent = fmt(t.efetivo) + (t.meta > 0 ? " de " + fmt(t.meta) : ""); h.appendChild(b);
+    }
+    return h;
+  }
+  function dataBr(iso){ return iso ? iso.slice(8, 10) + "/" + iso.slice(5, 7) + "/" + iso.slice(0, 4) : ""; }
+  function textoRealizado(cx){ return "Comprado" + (cx.fim.data ? " em " + dataBr(cx.fim.data) : "") + " por " + fmt(cx.fim.valor); }
+  /* "Comprei": tira o que estava guardado, lança a compra paga no mês e leva o sonho para Realizados (com Desfazer) */
+  function compreiSonho(ancora, cx){
+    var ultima = null;
+    estado.meses.forEach(function(m){ m.itens.forEach(function(it){ if(it.cx === cx.id && it.cat) ultima = it.cat; }); });
+    var cats = estado.categorias.filter(function(c){ return !c.arquivada; }).map(function(c){ return [c.id, nomeCompletoCat(c)]; });
+    formulario(ancora, "Comprei “" + cx.nome + "”", [
+      {chave:"mes", tipo:"select", rotulo:"Em qual mês", valor:mesRealPadrao(), opcoes:opcoesMesesReais(), ajuda:"A compra entra neste mês como despesa paga; o que estava guardado volta como entrada."},
+      {chave:"valor", tipo:"valor", rotulo:"Valor pago", valor:metaCx(cx) || 0},
+      {chave:"cat", tipo:"select", rotulo:"Categoria", valor:ultima || "", opcoes:[["", "Escolha…"]].concat(cats)}
+    ], "Comprei", function(r){
+      if(!(r.valor > 0)){ alert("Informe o valor pago."); return false; }
+      if(!r.cat){ alert("Escolha a categoria da compra."); return false; }
+      var erro = "";
+      comDesfazer("“" + cx.nome + "” realizado · " + fmt(r.valor), function(){
+        var q = sonhosCalc.comprar(estado, cx, {mesId:r.mes, valor:r.valor, cat:r.cat, data:hojeISO()});
+        if(!q.ok){ erro = q.erro; return false; }
+      });
+      if(erro){ alert("Não deu para marcar como comprado: " + erro + "."); return false; }
+      mostrarEntrada();
+    });
+  }
+  function reabrirSonho(cx){
+    comDesfazer("“" + cx.nome + "” reaberto", function(){ if(!sonhosCalc.reabrir(estado, cx).ok) return false; });
+    mostrarEntrada();
+  }
   function movCaixa(cx, m){
     var r = {pago:0, prev:0, resg:0, transf:0};
     m.itens.forEach(function(it){
@@ -5635,19 +5711,20 @@
     if(primeiro){ try{ primeiro.focus({preventScroll:true}); }catch(e){ primeiro.focus(); } if(primeiro.select) primeiro.select(); }
     return els;
   }
-  function camposCaixa(cx, ehSub){
-    var maeCom = cx && temSubs(cx);
-    var l = [{chave:"nome", tipo:"texto", rotulo:"Nome", valor:cx ? cx.nome : "", dica:ehSub ? "Reserva, independência…" : "Viagem, reserva, notebook…"}];
-    if(!ehSub && !(cx && cx.pai)){
-      if(estado.grupos.length) l.push({chave:"grupo", tipo:"select", rotulo:"Grupo", valor:cx && grupoDaCx(cx) ? cx.grupo : "",
-        opcoes:[["", "Sem grupo — cor própria"]].concat(estado.grupos.map(function(g){ return [g.id, g.nome]; })),
-        ajuda:"Com grupo, a cor vem do grupo (e as subcaixinhas herdam)."});
-      l.push({chave:"hex", tipo:"cor", rotulo:"Cor (usada quando está sem grupo)", valor:cx ? cx.hex : PAL_CAT[estado.caixinhas.length % PAL_CAT.length]});
+  /* v12: campos por tipo. Sonho: preço, seção e prazo; investimento: meta opcional. Sem grupo (a cor é a da própria caixinha). */
+  function camposCaixa(cx, ehSub, tipo){
+    var maeCom = cx && temSubs(cx), sonho = (tipo || (cx ? tipoCx(cx) : "sonho")) === "sonho";
+    var l = [{chave:"nome", tipo:"texto", rotulo:"Nome", valor:cx ? cx.nome : "", dica:sonho ? "Máquina de lavar, viagem, carro…" : "Reserva de emergência, independência financeira…"}];
+    if(cx && !cx.pai) l.push({chave:"tipo", tipo:"select", rotulo:"Tipo", valor:sonho ? "sonho" : "investimento", opcoes:[["sonho", "Sonho — guardar para comprar"], ["investimento", "Investimento — guardar para ficar"]]});
+    if(!maeCom){
+      l.push({chave:"meta", tipo:"valor", rotulo:sonho ? "Preço" : "Meta (opcional)", valor:cx ? cx.meta : 0});
+      if(sonho && !ehSub && !(cx && cx.pai)) l.push({chave:"horizonte", tipo:"select", rotulo:"Seção", valor:cx ? cx.horizonte || "" : "curto",
+        opcoes:[["curto", "Curto prazo — até 3 meses"], ["medio", "Médio prazo — até 1 ano"], ["longo", "Longo prazo"], ["", "Sem prazo"]]});
+      l.push({chave:"prazo", tipo:"mes", rotulo:sonho ? "Prazo (opcional)" : "Até quando (opcional)", valor:cx ? cx.prazo : "",
+        ajuda:sonho ? "Com prazo, a seção acompanha a data e o app calcula quanto guardar por mês." : "Com meta e prazo, o app calcula quanto guardar por mês."});
+      l.push({chave:"inicial", tipo:"valor", rotulo:"Já tenho guardado hoje", valor:cx ? cx.inicial : 0, ajuda:"Dinheiro que já estava separado antes deste app."});
     }
-    if(maeCom) return l;   /* mãe com subs: meta, prazo e saldo inicial vêm das subs */
-    l.push({chave:"meta", tipo:"valor", rotulo:"Meta (opcional)", valor:cx ? cx.meta : 0});
-    l.push({chave:"prazo", tipo:"mes", rotulo:"Prazo (opcional)", valor:cx ? cx.prazo : "", ajuda:"Com meta e prazo, o app calcula quanto guardar por mês."});
-    l.push({chave:"inicial", tipo:"valor", rotulo:"Já tenho guardado hoje", valor:cx ? cx.inicial : 0, ajuda:"Dinheiro que já estava na caixinha antes deste app."});
+    if(!ehSub && !(cx && cx.pai)) l.push({chave:"hex", tipo:"cor", rotulo:"Cor", valor:cx ? cx.hex : PAL_CAT[estado.caixinhas.length % PAL_CAT.length]});
     return l;
   }
   /* desfazer genérico para as operações de caixinha que mexem em várias coisas de uma vez */
@@ -5689,10 +5766,11 @@
     while(k + 1 < lista.length && lista[k + 1].pai === mae.id) k++;
     lista.splice(k + 1, 0, sub);
   }
-  function novaCaixa(ancora, depois, mae){
-    formulario(ancora, mae ? "Nova subcaixinha em “" + mae.nome + "”" : "Nova caixinha", camposCaixa(null, !!mae), "Criar", function(r){
-      if(!String(r.nome).trim()){ alert("Dê um nome para a caixinha."); return false; }
-      var cx = cxLimpa({id:id("cx"), nome:String(r.nome).trim(), hex:mae ? mae.hex : r.hex, meta:r.meta, prazo:r.prazo, inicial:r.inicial, pai:mae ? mae.id : null, grupo:mae ? null : (grupoDe(r.grupo) ? r.grupo : null)});
+  function novaCaixa(ancora, depois, mae, tipo){
+    tipo = mae ? tipoCx(mae) : (tipo || (vistaCx === "investimentos" ? "investimento" : "sonho"));
+    formulario(ancora, mae ? "Nova subcaixinha em “" + mae.nome + "”" : tipo === "sonho" ? "Novo sonho" : "Novo investimento", camposCaixa(null, !!mae, tipo), "Criar", function(r){
+      if(!String(r.nome).trim()){ alert("Dê um nome."); return false; }
+      var cx = cxLimpa({id:id("cx"), nome:String(r.nome).trim(), hex:mae ? mae.hex : r.hex, meta:r.meta, prazo:r.prazo, inicial:r.inicial, pai:mae ? mae.id : null, grupo:null, tipo:tipo, horizonte:r.horizonte});
       if(mae){
         var nd = null;
         comDesfazer("Subcaixinha “" + cx.nome + "” criada em “" + mae.nome + "”", function(){
@@ -5703,17 +5781,21 @@
       } else {
         estado.caixinhas.push(cx);
         calcular(); gravarAgora();
-        avisoRapido("Caixinha “" + cx.nome + "” criada");
+        avisoRapido((tipo === "sonho" ? "Sonho" : "Investimento") + " “" + cx.nome + "” criado");
       }
       if(depois) depois(cx);
     });
   }
   function ajustarCaixa(ancora, cx){
-    formulario(ancora, "Ajustar “" + cx.nome + "”", camposCaixa(cx), "Salvar", function(r){
+    formulario(ancora, "Editar “" + cx.nome + "”", camposCaixa(cx, !!cx.pai), "Salvar", function(r){
       if(!String(r.nome).trim()){ alert("O nome não pode ficar vazio."); return false; }
-      var limpo = cxLimpa({id:cx.id, nome:String(r.nome).trim(), hex:r.hex || cx.hex, meta:r.meta, prazo:r.prazo, inicial:r.inicial});
+      var limpo = cxLimpa({id:cx.id, nome:String(r.nome).trim(), hex:r.hex || cx.hex, meta:r.meta, prazo:r.prazo, inicial:r.inicial, tipo:r.tipo || cx.tipo, horizonte:"horizonte" in r ? r.horizonte : cx.horizonte});
       cx.nome = limpo.nome; cx.hex = limpo.hex;
-      if(!cx.pai && "grupo" in r) cx.grupo = grupoDe(r.grupo) ? r.grupo : null;
+      if(!cx.pai){
+        cx.tipo = limpo.tipo; cx.horizonte = limpo.tipo === "sonho" ? limpo.horizonte : "";
+        if(limpo.tipo !== "sonho") delete cx.fim;
+        subsDe(cx).forEach(function(sb){ sb.tipo = cx.tipo; });
+      }
       if(!temSubs(cx)){ cx.meta = limpo.meta; cx.prazo = limpo.prazo; cx.inicial = limpo.inicial; }
       desenharLinhas(); calcular(); gravarAgora();
     });
@@ -5731,7 +5813,7 @@
   }
   function guardarEm(ancora, cx0, sugerido){
     formulario(ancora, "Guardar em “" + cx0.nome + "”", campoSub(cx0).concat([
-      {chave:"valor", tipo:"valor", rotulo:"Valor", valor:sugerido > 0 ? Math.round(sugerido * 100) / 100 : 0, ajuda:"Sai da sobra do mês e fica separado na caixinha."},
+      {chave:"valor", tipo:"valor", rotulo:"Valor", valor:sugerido > 0 ? Math.round(sugerido * 100) / 100 : 0, ajuda:"Sai da sobra do mês e fica guardado."},
       {chave:"mes", tipo:"select", rotulo:"Em qual mês", valor:mes().id, opcoes:opcoesMeses()},
       {chave:"st", tipo:"select", rotulo:"Situação", valor:"pago", opcoes:[["pago","Já guardei"],["conta","Vou guardar (a pagar)"]]},
       {chave:"repetir", tipo:"check", rotulo:"Repetir nos meses seguintes do mesmo tipo", valor:false}
@@ -5743,7 +5825,7 @@
       if(r.repetir){ var k = estado.meses.indexOf(alvo); estado.meses.forEach(function(x, j){ if(j > k && x.tipo === alvo.tipo) lista.push(x); }); }
       var feitos = [];
       lista.forEach(function(x, j){
-        var it = {nome:"Guardado na caixinha " + nomeCompletoCx(cx), valor:r.valor, cat:catPadraoCaixa(cx), status:statusPara(j === 0 ? r.st : "conta"), cx:cx.id};
+        var it = {nome:"Guardado para " + nomeCompletoCx(cx), valor:r.valor, cat:catPadraoCaixa(cx), status:statusPara(j === 0 ? r.st : "conta"), cx:cx.id};
         x.itens.push(it); feitos.push({m:x, it:it});
       });
       desenharLinhas(); calcular(); gravarAgora();
@@ -5754,15 +5836,15 @@
     });
   }
   function resgatarDe(ancora, cx0){
-    var els = formulario(ancora, "Resgatar de “" + cx0.nome + "”", campoSub(cx0).concat([
-      {chave:"valor", tipo:"valor", rotulo:"Valor", valor:0, ajuda:"Sai da caixinha e vira entrada no mês escolhido."},
+    var els = formulario(ancora, "Tirar de “" + cx0.nome + "”", campoSub(cx0).concat([
+      {chave:"valor", tipo:"valor", rotulo:"Valor", valor:0, ajuda:"Sai do que estava guardado e vira entrada no mês escolhido."},
       {chave:"mes", tipo:"select", rotulo:"Volta para qual mês", valor:mes().id, opcoes:opcoesMeses()}
-    ]), "Resgatar", function(r){
+    ]), "Tirar", function(r){
       var cx = r.sub ? caixaDe(r.sub) : cx0, s = saldoCaixa(cx);
       if(!(r.valor > 0)){ alert("Informe um valor maior que zero."); return false; }
-      if(r.valor > s.previsto + 0.005 && !confirm("Esse resgate deixa a caixinha negativa (" + fmt(s.previsto - r.valor) + "). Continuar?")) return false;
+      if(r.valor > s.previsto + 0.005 && !confirm("Tirar esse valor deixa o guardado negativo (" + fmt(s.previsto - r.valor) + "). Continuar?")) return false;
       var alvo = achar(estado.meses, r.mes); if(!alvo) return false;
-      var e = {nome:"Volta da caixinha " + nomeCompletoCx(cx), valor:r.valor, cx:cx.id};
+      var e = {nome:"Tirado de " + nomeCompletoCx(cx), valor:r.valor, cx:cx.id};
       alvo.entradas.push(e); definirEntrada(alvo);
       mostrarEntrada(); calcular(); gravarAgora();
       avisoRapido(fmt(r.valor) + " tirado de “" + nomeCompletoCx(cx) + "” e devolvido para " + (alvo.nome || "o mês"), {rotulo:"Desfazer", tempo:6000, acao:function(){
@@ -5867,7 +5949,7 @@
       } else op.push({texto:cx.nome, traco:corCx(cx), lado:fmt(saldoCaixa(cx).previsto), acao:function(){ ligar(cx); }});
     });
     if(estado.caixinhas.length) op.push({sep:true});
-    op.push({texto:"Nova caixinha…", acao:function(){
+    op.push({texto:"Novo sonho…", acao:function(){
       setTimeout(function(){ novaCaixa(ancora, function(cx){ item.cx = cx.id; delete item.dv; desenharLinhas(); calcular(); gravarAgora(); }); }, 0);
     }});
     popup(ancora, op);
@@ -5875,52 +5957,64 @@
 
   /* painel */
   var cxAbertas = {}, cxLarguras = {};
-  function abrirCaixas(foco){
+  function abrirCaixas(foco, vista){
+    var alvoCx = foco ? caixaDe(foco) : null;
+    if(alvoCx) vista = tipoCx(alvoCx) === "investimento" ? "investimentos" : "sonhos";
+    if(vista) vistaCx = vista;
     abrirTela("caixas");
     desenharCaixas();
     if(foco){ var el = document.querySelector('#listaCaixas [data-cx="' + (window.CSS && CSS.escape ? CSS.escape(foco) : foco) + '"]'); if(el) el.scrollIntoView({block:"center"}); }
   }
   function desenharCaixas(){
     if(!telaAberta("caixas")) return;
-    var alvo = $("listaCaixas"), m = mes(), tot = {efetivo:0, previsto:0};
-    $("caixasRef").textContent = m.tipo === "cenario" ? "Saldos até o último mês real — cenários não mexem nas caixinhas" : "Saldos até " + (m.nome || "este mês");
-    principaisCx().forEach(function(cx){ var s = saldoCaixa(cx); tot.efetivo += s.efetivo; tot.previsto += s.previsto; });
-    rolar($("cxTotal"), fmt(tot.previsto));
-    $("cxTotalSub").textContent = "previsto · já guardado " + fmt(tot.efetivo);
+    var alvo = $("listaCaixas"), sonhos = vistaCx !== "investimentos", blocos = blocosDaVista(vistaCx), tot = guardadoDaVista(vistaCx);
+    $("cxTitulo").textContent = nomeTipo(vistaCx, true);
+    $("novaCaixa").textContent = sonhos ? "Novo sonho" : "Novo investimento";
+    Array.prototype.forEach.call(document.querySelectorAll("#caixas .visao button"), function(b){ b.setAttribute("aria-pressed", String(b.dataset.v === vistaCx)); });
+    rolar($("cxTotal"), fmt(tot.efetivo));
+    $("cxTotalSub").textContent = "já guardado" + (sonhos && tot.meta > 0 ? " de " + fmt(tot.meta) : "") + (tot.aGuardar > 0.005 ? " · + " + fmt(tot.aGuardar) + " a guardar" : "");
+    $("caixasRef").textContent = "Soma todos os meses reais — o valor é o mesmo em qualquer mês aberto; cenários não contam";
+    $("cxNota").innerHTML = sonhos
+      ? "O que você quer comprar ou conquistar, com o preço e quanto já tem. <b>Guardar</b> cria um item de saída no mês, ligado ao sonho; <b>tirar</b> cria uma entrada. <b>Comprei</b> lança a compra no mês, usa o que estava guardado e leva o sonho para Realizados."
+      : "O que você guarda para ficar: reserva de emergência, independência financeira. <b>Guardar</b> cria um item de saída no mês, ligado ao investimento; <b>tirar</b> cria uma entrada.";
     /* foco e campo em edição sobrevivem ao redesenho */
     var ativo = document.activeElement, focoCx = null, focoSel = null;
     if(ativo && alvo.contains(ativo)){ var b = ativo.closest(".cx"); focoCx = b ? b.dataset.cx : null; focoSel = ativo.classList.contains("nomeCx") ? ".nomeCx" : null; }
     if(focoSel) return;   /* digitando o nome: não redesenha por cima */
     alvo.textContent = "";
-    if(!estado.caixinhas.length){
+    if(!blocos.length){
       var p = document.createElement("p"); p.className = "cxVazio";
-      p.textContent = "Nenhuma caixinha ainda. Crie uma para separar dinheiro com um objetivo — viagem, reserva, um equipamento.";
+      p.textContent = sonhos ? "Nenhum sonho ainda. Crie um com o que você quer comprar e o preço — o app mostra quanto já tem e quanto falta."
+        : "Nenhum investimento ainda. Crie um para o dinheiro que você guarda para ficar — reserva de emergência, independência financeira.";
       alvo.appendChild(p); return;
     }
     var rolagem = $("caixas");
-    var lista = document.createElement("div"); lista.className = "cxPrincipais";
-    principaisCx().forEach(function(cx){
-      var bl = document.createElement("div"); bl.className = "cxBloco"; bl.dataset.id = cx.id; bl.style.setProperty("--c", corCx(cx));
-      var cab = blocoCaixa(cx, saldoCaixa(cx), false);
-      bl.appendChild(cab);
-      ligarMover(cab.querySelector(".pegar"), bl, lista, "caixinha", rolagem);
-      if(temSubs(cx)){
-        var subs = document.createElement("div"); subs.className = "cxSubs";
-        subsDe(cx).forEach(function(sub){
-          var sb = blocoCaixa(sub, saldoCaixa(sub), true); sb.dataset.id = sub.id;
-          subs.appendChild(sb);
-          ligarMover(sb.querySelector(".pegar"), sb, subs, "caixinha", rolagem);
-        });
-        bl.appendChild(subs);
-      }
-      lista.appendChild(bl);
+    blocos.forEach(function(bloco){
+      if(bloco.titulo) alvo.appendChild(cabecaSecao("cxSec", bloco));
+      var lista = document.createElement("div"); lista.className = "cxPrincipais";
+      bloco.lista.forEach(function(cx){
+        var bl = document.createElement("div"); bl.className = "cxBloco"; bl.dataset.id = cx.id; bl.style.setProperty("--c", corCx(cx));
+        var cab = blocoCaixa(cx, saldoCaixa(cx), false);
+        bl.appendChild(cab);
+        ligarMover(cab.querySelector(".pegar"), bl, lista, "caixinha", rolagem);
+        if(temSubs(cx)){
+          var subs = document.createElement("div"); subs.className = "cxSubs";
+          subsDe(cx).forEach(function(sub){
+            var sb = blocoCaixa(sub, saldoCaixa(sub), true); sb.dataset.id = sub.id;
+            subs.appendChild(sb);
+            ligarMover(sb.querySelector(".pegar"), sb, subs, "caixinha", rolagem);
+          });
+          bl.appendChild(subs);
+        }
+        lista.appendChild(bl);
+      });
+      alvo.appendChild(lista);
     });
-    alvo.appendChild(lista);
     if(focoCx){ var el2 = alvo.querySelector('[data-cx="' + focoCx + '"] .tecla'); if(el2) el2.focus({preventScroll:true}); }
   }
   function blocoCaixa(cx, s, ehSub){
-    var maeCom = temSubs(cx), meta = metaCx(cx), corV = corCx(cx);
-    var d = document.createElement("div"); d.className = "cx" + (ehSub ? " cxSub" : "") + (maeCom ? " cxMae" : ""); d.dataset.cx = cx.id; d.style.setProperty("--c", corV);
+    var maeCom = temSubs(cx), meta = metaCx(cx), corV = corCx(cx), sonho = ehSonho(cx), feito = sonho && !ehSub && !!cx.fim;
+    var d = document.createElement("div"); d.className = "cx" + (ehSub ? " cxSub" : "") + (maeCom ? " cxMae" : "") + (feito ? " feito" : ""); d.dataset.cx = cx.id; d.style.setProperty("--c", corV);
     var l1 = document.createElement("div"); l1.className = "l1";
     l1.appendChild(botaoMover(cx.nome));
     var gCx = grupoDaCx(cx);
@@ -5934,43 +6028,43 @@
     } else {
       var chip = document.createElement("i"); chip.className = "chipSub"; chip.title = "A cor vem de “" + maeDe(cx).nome + "”"; l1.appendChild(chip);
     }
-    var nm = document.createElement("input"); nm.className = "nomeCx"; nm.value = cx.nome; nm.setAttribute("aria-label", ehSub ? "Nome da subcaixinha" : "Nome da caixinha");
+    var nm = document.createElement("input"); nm.className = "nomeCx"; nm.value = cx.nome; nm.setAttribute("aria-label", ehSub ? "Nome da subcaixinha" : sonho ? "Nome do sonho" : "Nome do investimento");
     nm.addEventListener("input", function(){ cx.nome = nm.value; guardar(); });
-    nm.addEventListener("change", function(){ if(!nm.value.trim()){ nm.value = cx.nome = "Caixinha"; } nm.blur(); desenharLinhas(); calcular(); });
+    nm.addEventListener("change", function(){ if(!nm.value.trim()){ nm.value = cx.nome = sonho ? "Sonho" : "Investimento"; } nm.blur(); desenharLinhas(); calcular(); });
     nm.addEventListener("keydown", enterConfirma);
     var sal = document.createElement("span"); sal.className = "cxSaldo num-rola";
     sal.dataset.txt = cxLarguras["t" + cx.id] || "";
-    rolar(sal, fmt(s.previsto)); cxLarguras["t" + cx.id] = fmt(s.previsto);
+    rolar(sal, fmt(feito ? cx.fim.valor : s.efetivo)); cxLarguras["t" + cx.id] = fmt(feito ? cx.fim.valor : s.efetivo);
     l1.append(nm, sal);
     d.appendChild(l1);
 
     var prog = document.createElement("div"); prog.className = "prog";
     prog.setAttribute("role", "progressbar"); prog.setAttribute("aria-valuemin", "0"); prog.setAttribute("aria-valuemax", "100");
     var bar = document.createElement("i"); prog.appendChild(bar);
-    var pctMeta = meta > 0 ? Math.max(0, Math.min(100, s.previsto / meta * 100)) : 0;
+    var pctMeta = meta > 0 ? Math.max(0, Math.min(100, s.efetivo / meta * 100)) : 0;
     prog.setAttribute("aria-valuenow", String(Math.round(pctMeta)));
     var antes = cxLarguras[cx.id] !== undefined ? cxLarguras[cx.id] : 0;
     bar.style.width = antes + "%";
     requestAnimationFrame(function(){ requestAnimationFrame(function(){ bar.style.width = pctMeta + "%"; }); });
     cxLarguras[cx.id] = pctMeta;
-    if(meta > 0) d.appendChild(prog);
+    if(meta > 0 && !feito) d.appendChild(prog);
 
     var det = document.createElement("div"); det.className = "det";
     function par(rot, v, cls){ var sp = document.createElement("span"); if(cls) sp.className = cls; sp.append(document.createTextNode(rot + " ")); var b = document.createElement("b"); b.textContent = v; sp.appendChild(b); det.appendChild(sp); }
-    if(gCx) par("Grupo", gCx.nome);
+    if(feito){ var fe = document.createElement("span"); fe.className = "ok"; fe.textContent = textoRealizado(cx); det.appendChild(fe); if(meta > 0) par("Preço previsto", fmt(meta)); }
     if(maeCom) par("Soma de", plural(subsDe(cx).length, "subcaixinha", "subcaixinhas"));
-    if(meta > 0){
-      var falta = meta - s.previsto;
-      if(falta <= 0.005){ var okS = document.createElement("span"); okS.className = "ok"; okS.textContent = "Meta atingida · " + fmt(meta); det.appendChild(okS); }
-      else par("Meta " + fmt(meta) + (maeCom ? " (soma das subs)" : "") + " · " + pct(s.previsto, meta) + " · falta", fmt(falta));
-    } else par("Sem meta", "");
-    par("Já guardado", fmt(s.efetivo));
+    if(feito){ /* realizado: só o resumo */ }
+    else if(meta > 0){
+      var falta = meta - s.efetivo;
+      if(falta <= 0.005){ var okS = document.createElement("span"); okS.className = "ok"; okS.textContent = (sonho ? "Pronto para comprar · " : "Meta atingida · ") + fmt(meta); det.appendChild(okS); }
+      else par((sonho ? "Preço " : "Meta ") + fmt(meta) + (maeCom ? " (soma das subs)" : "") + " · " + pct(s.efetivo, meta) + " · falta", fmt(falta));
+    } else par(sonho ? "Sem preço" : "Sem meta", "");
     if(s.prev > 0.005) par("A guardar", fmt(s.prev));
     if(s.resg > 0.005) par("Resgatado", fmt(s.resg));
     if(Math.abs(s.transf) > 0.005) par(s.transf > 0 ? "Recebido de outras" : "Enviado a outras", fmt(Math.abs(s.transf)));
     if(s.inicial) par("Inicial", fmt(s.inicial));
-    if(!maeCom && meta > 0 && meta - s.previsto > 0.005){
-      var falta2 = meta - s.previsto;
+    if(!feito && !maeCom && meta > 0 && meta - s.efetivo > 0.005){
+      var falta2 = meta - s.efetivo;
       if(cx.prazo){
         var n = mesesAtePrazo(cx.prazo);
         if(n > 0) par("Prazo " + nomePrazo(cx.prazo) + " · " + plural(n, "mês", "meses") + " · guardar", fmt(falta2 / n) + "/mês");
@@ -5984,13 +6078,20 @@
 
     var ac = document.createElement("div"); ac.className = "acoes igual";
     function tecla(txt, fn, cls){ var b = document.createElement("button"); b.type = "button"; b.className = "tecla" + (cls ? " " + cls : ""); b.textContent = txt; b.addEventListener("click", function(e){ e.stopPropagation(); fn(b); }); ac.appendChild(b); return b; }
-    tecla("Guardar…", function(b){ guardarEm(b, cx); });
-    tecla("Resgatar…", function(b){ resgatarDe(b, cx); });
-    if(!maeCom) tecla("Transferir…", function(b){ transferirDe(b, cx); });
-    tecla("Ajustar…", function(b){ ajustarCaixa(b, cx); });
+    if(feito) tecla("Reabrir", function(){ reabrirSonho(cx); });
+    else {
+      tecla("Guardar…", function(b){ guardarEm(b, cx); });
+      tecla("Tirar…", function(b){ resgatarDe(b, cx); });
+      if(sonho && !ehSub){
+        var bc = tecla("Comprei…", function(b){ compreiSonho(b, cx); }, "pri");
+        if(maeCom){ bc.disabled = true; bc.title = "Sonho com subcaixinhas: junte as subs antes de marcar como comprado"; }
+      }
+      if(!maeCom) tecla("Transferir…", function(b){ transferirDe(b, cx); });
+    }
+    tecla("Editar…", function(b){ ajustarCaixa(b, cx); });
     var bl = tecla("Lançamentos · " + s.meses.length, function(){ cxAbertas[cx.id] = !cxAbertas[cx.id]; desenharCaixas(); });
     bl.setAttribute("aria-expanded", String(!!cxAbertas[cx.id]));
-    if(!(maeCom && ehSub)){
+    if(!(maeCom && ehSub) && !feito && (!sonho || maeCom || ehSub)){
       var sb = tecla(ehSub ? "Mover…" : "Subcaixinhas…", function(b){
         if(ehSub){ moverCaixa(b, cx); return; }
         var op = [{cabeca:cx.nome}, {texto:"Nova subcaixinha…", acao:function(){ setTimeout(function(){ novaCaixa(b, null, cx); }, 0); }}];
@@ -6044,48 +6145,63 @@
     var tr = $("trilho"); if(!tr || getComputedStyle(tr).display === "none") { trilhoIds = null; return; }
     var ehDv = vistaTrilho === "dividas";
     Array.prototype.forEach.call($("tVista").children, function(b){ b.setAttribute("aria-pressed", String(b.dataset.v === vistaTrilho)); });
-    tr.setAttribute("aria-label", ehDv ? "Dívidas" : "Caixinhas");
-    $("tNova").textContent = ehDv ? "Nova dívida" : "Nova caixinha"; $("tNova").title = ehDv ? "Cadastrar uma dívida" : "Criar uma caixinha";
+    var sonhos = vistaCx !== "investimentos";
+    tr.setAttribute("aria-label", ehDv ? "Dívidas" : nomeTipo(vistaCx, true));
+    $("tNova").textContent = ehDv ? "Nova dívida" : sonhos ? "Novo sonho" : "Novo investimento"; $("tNova").title = ehDv ? "Cadastrar uma dívida" : sonhos ? "Criar um sonho" : "Criar um investimento";
     if(ehDv){ trilhoIds = null; desenharTrilhoDividas(); return; }
-    var lista = $("tLista"), m = mes(), tot = 0;
-    var ids = estado.caixinhas.map(function(c){ return c.id; });
+    var lista = $("tLista");
+    var ids = blocosDaVista(vistaCx).reduce(function(l, x){ return l.concat(x.lista.map(function(c){ return c.id; })); }, []);
     var antes = trilhoIds; trilhoIds = ids;
-    $("tRef").textContent = m.tipo === "cenario" ? "Até o último mês real" : "Previsto até " + (m.nome || "este mês");
+    var blocos = blocosDaVista(vistaCx), totV = guardadoDaVista(vistaCx);
+    $("tRef").textContent = "Já guardado" + (sonhos && totV.meta > 0 ? " de " + fmt(totV.meta) : "");
     var rolagem = lista.scrollTop;
     lista.textContent = "";
-    if(!estado.caixinhas.length){
+    if(!blocos.length){
       var p = document.createElement("p"); p.className = "tVazio";
-      p.textContent = "Separe dinheiro para um objetivo — viagem, reserva, um equipamento. Ele sai da sobra do mês e fica guardado aqui.";
-      var bc = document.createElement("button"); bc.type = "button"; bc.className = "tecla"; bc.textContent = "Criar a primeira";
+      p.textContent = sonhos ? "O que você quer comprar ou conquistar, com o preço: o app mostra quanto já tem e quanto falta." : "O que você guarda para ficar — reserva de emergência, independência financeira.";
+      var bc = document.createElement("button"); bc.type = "button"; bc.className = "tecla"; bc.textContent = sonhos ? "Criar o primeiro sonho" : "Criar o primeiro";
       bc.addEventListener("click", function(e){ e.stopPropagation(); novaCaixa(bc); });
       p.appendChild(document.createElement("br")); p.appendChild(document.createElement("br")); p.appendChild(bc);
       lista.appendChild(p);
     }
-    principaisCx().forEach(function(cx){
-      var s = saldoCaixa(cx), meta = metaCx(cx); tot += s.previsto;
-      var d = document.createElement("div"); d.className = "tCx"; d.dataset.cx = cx.id; d.style.setProperty("--c", corCx(cx));
+    blocos.forEach(function(bloco){
+    if(bloco.titulo) lista.appendChild(cabecaSecao("tSec", bloco));
+    bloco.lista.forEach(function(cx){
+      var s = saldoCaixa(cx), meta = metaCx(cx);
+      var d = document.createElement("div"); d.className = "tCx" + (bloco.realizados ? " feito" : ""); d.dataset.cx = cx.id; d.style.setProperty("--c", corCx(cx));
+      if(bloco.realizados){
+        var lf = document.createElement("div"); lf.className = "l1";
+        var cf = document.createElement("i"), nf = document.createElement("button"); nf.type = "button"; nf.className = "nomeT"; nf.textContent = cx.nome;
+        nf.addEventListener("click", function(){ abrirCaixas(cx.id); });
+        lf.append(cf, nf); d.appendChild(lf);
+        var mf = document.createElement("div"); mf.className = "meta"; var tf = document.createElement("span"); tf.className = "ok"; tf.textContent = textoRealizado(cx); mf.appendChild(tf); d.appendChild(mf);
+        var af = document.createElement("div"); af.className = "acoesT"; var bf = document.createElement("button"); bf.type = "button"; bf.className = "tecla larga"; bf.textContent = "Reabrir";
+        bf.addEventListener("click", function(e){ e.stopPropagation(); reabrirSonho(cx); });
+        af.appendChild(bf); d.appendChild(af); lista.appendChild(d);
+        return;
+      }
       if(antes && antes.indexOf(cx.id) < 0) d.classList.add("nova");
       var l1 = document.createElement("div"); l1.className = "l1";
       var chip = document.createElement("i");
       var nm = document.createElement("button"); nm.type = "button"; nm.className = "nomeT"; nm.textContent = cx.nome; nm.title = "Abrir “" + cx.nome + "” no painel" + (grupoDaCx(cx) ? " · grupo " + grupoDaCx(cx).nome : "");
       nm.addEventListener("click", function(){ abrirCaixas(cx.id); });
       var sal = document.createElement("span"); sal.className = "salT";
-      sal.dataset.txt = trilhoLarg["t" + cx.id] || ""; rolar(sal, fmt(s.previsto)); trilhoLarg["t" + cx.id] = fmt(s.previsto);
+      sal.dataset.txt = trilhoLarg["t" + cx.id] || ""; rolar(sal, fmt(s.efetivo)); trilhoLarg["t" + cx.id] = fmt(s.efetivo);
       l1.append(chip, nm, sal); d.appendChild(l1);
       var metaL = document.createElement("div"); metaL.className = "meta";
       var a = document.createElement("span"), b = document.createElement("span"), linha2 = null;
       if(meta > 0){
-        var pc = Math.max(0, Math.min(100, s.previsto / meta * 100));
+        var pc = Math.max(0, Math.min(100, s.efetivo / meta * 100));
         var prog = document.createElement("div"); prog.className = "prog"; prog.setAttribute("role","progressbar");
         prog.setAttribute("aria-valuemin","0"); prog.setAttribute("aria-valuemax","100"); prog.setAttribute("aria-valuenow", String(Math.round(pc)));
         var bar = document.createElement("i"); bar.style.width = (trilhoLarg[cx.id] || 0) + "%"; prog.appendChild(bar);
         requestAnimationFrame(function(){ requestAnimationFrame(function(){ bar.style.width = pc + "%"; }); });
         trilhoLarg[cx.id] = pc;
         d.appendChild(prog);
-        var falta = meta - s.previsto;
-        if(falta <= 0.005){ a.className = "ok"; a.textContent = "Meta atingida"; }
-        else a.textContent = pct(s.previsto, meta);
-        b.textContent = "meta " + fmt(meta);
+        var falta = meta - s.efetivo;
+        if(falta <= 0.005){ a.className = "ok"; a.textContent = sonhos ? "Pronto para comprar" : "Meta atingida"; }
+        else a.textContent = pct(s.efetivo, meta) + " · falta " + fmt(falta);
+        b.textContent = "de " + fmt(meta);
         if(falta > 0.005 && cx.prazo && !temSubs(cx)){
           var n = mesesAtePrazo(cx.prazo); linha2 = document.createElement("div"); linha2.className = "meta";
           var c1 = document.createElement("span"), c2 = document.createElement("span");
@@ -6095,11 +6211,11 @@
           linha2.append(c1, c2);
         }
       } else {
-        a.textContent = "Sem meta";
-        if(s.prev > 0.005) b.textContent = "a guardar " + fmt(s.prev);
+        a.textContent = sonhos ? "Sem preço" : "Sem meta";
       }
       metaL.append(a, b); d.appendChild(metaL);
       if(linha2) d.appendChild(linha2);
+      if(s.prev > 0.005){ var lg = document.createElement("div"); lg.className = "meta"; var sg = document.createElement("span"); sg.textContent = "+ " + fmt(s.prev) + " a guardar"; lg.appendChild(sg); d.appendChild(lg); }
       /* subcaixinhas: uma linha cada, com saldo e % da meta */
       if(temSubs(cx)){
         var ls = document.createElement("div"); ls.className = "tSubs";
@@ -6108,8 +6224,8 @@
           var row = document.createElement("button"); row.type = "button"; row.className = "tSub";
           row.title = "Abrir “" + sub.nome + "” no painel";
           var n1 = document.createElement("span"); n1.className = "nmS"; n1.textContent = sub.nome;
-          var v1 = document.createElement("span"); v1.className = "vS"; v1.textContent = fmt(ss.previsto);
-          var p1 = document.createElement("span"); p1.className = "pS"; p1.textContent = ms > 0 ? pct(ss.previsto, ms) : "";
+          var v1 = document.createElement("span"); v1.className = "vS"; v1.textContent = fmt(ss.efetivo);
+          var p1 = document.createElement("span"); p1.className = "pS"; p1.textContent = ms > 0 ? pct(ss.efetivo, ms) : "";
           row.append(n1, v1, p1);
           row.addEventListener("click", function(){ abrirCaixas(sub.id); });
           ls.appendChild(row);
@@ -6117,24 +6233,28 @@
         d.appendChild(ls);
       }
       var ac = document.createElement("div"); ac.className = "acoesT";
-      [["Guardar…", guardarEm], ["Resgatar…", resgatarDe]].forEach(function(x){
-        var bt = document.createElement("button"); bt.type = "button"; bt.className = "tecla"; bt.textContent = x[0];
+      var acoes = [["Guardar…", guardarEm], ["Tirar…", resgatarDe]];
+      if(sonhos && !temSubs(cx)) acoes.push(["Comprei…", compreiSonho, "pri larga"]);
+      acoes.forEach(function(x){
+        var bt = document.createElement("button"); bt.type = "button"; bt.className = "tecla" + (x[2] ? " " + x[2] : ""); bt.textContent = x[0];
         bt.addEventListener("click", function(e){ e.stopPropagation(); x[1](bt, cx); });
         ac.appendChild(bt);
       });
       d.appendChild(ac);
       lista.appendChild(d);
-    });
+    }); });
     lista.scrollTop = rolagem;
-    var tt = $("tTotal"); rolar(tt, fmt(tot));
+    var tt = $("tTotal"); rolar(tt, fmt(totV.efetivo));
   }
   /* ======================= DÍVIDAS =======================
      Lista própria (estado.dividas), nunca misturada às caixinhas. Contas em dividas.js.
      Pagar = item de saída num mês, ligado à dívida (item.dv). Aumentar = dv.aumentos (não mexe na sobra). */
   var DV = window.dividasCalc;
-  var vistaTrilho = (function(){ try{ return localStorage.getItem("financeiro-trilho") === "dividas" ? "dividas" : "caixinhas"; }catch(e){ return "caixinhas"; } })();
+  var vistaTrilho = (function(){ try{ var v = localStorage.getItem("financeiro-trilho"); return v === "dividas" || v === "investimentos" ? v : "sonhos"; }catch(e){ return "sonhos"; } })();
+  if(vistaTrilho !== "dividas") vistaCx = vistaTrilho;
   function trocarVista(v){
     vistaTrilho = v;
+    if(v !== "dividas") vistaCx = v;
     try{ localStorage.setItem("financeiro-trilho", v); }catch(e){}
     $("trilho").querySelector(".tLista").scrollTop = 0;
     desenharTrilho();
@@ -6431,7 +6551,7 @@
       } else op.push({texto:cx.nome + (g ? " · " + g.nome : ""), traco:corCx(cx), lado:fmt(saldoCaixa(cx).previsto), acao:function(){ escolher(cx); }});
     });
     if(estado.caixinhas.length) op.push({sep:true});
-    op.push({texto:"Nova caixinha…", acao:function(){ setTimeout(function(){ novaCaixa(ancora, function(cx){ setTimeout(function(){ confirmarGuardar(ancora, l, cx); }, 0); }); }, 0); }});
+    op.push({texto:"Novo sonho…", acao:function(){ setTimeout(function(){ novaCaixa(ancora, function(cx){ setTimeout(function(){ confirmarGuardar(ancora, l, cx); }, 0); }); }, 0); }});
     popup(ancora, op);
   }
   function confirmarGuardar(ancora, l, cx){
@@ -6454,11 +6574,11 @@
   function loteCriar(ancora){
     var l = itensSelecionados(); if(!l.length) return;
     var validos = l.filter(function(it){ return (it.valor || 0) > 0; }), pulados = l.length - validos.length;
-    if(!validos.length){ alert("Só lançamentos com valor maior que zero viram caixinha."); return; }
+    if(!validos.length){ alert("Só lançamentos com valor maior que zero viram sonho."); return; }
     var m = mes(), antes = sobraDoMes(m);
     var sai = validos.reduce(function(t, it){ return t + (foraDaConta(it) ? 0 : (it.valor || 0)); }, 0);
-    var nomes = validos.map(function(it){ return (String(it.nome || "").trim() || "Caixinha") + " (meta " + fmt(it.valor) + ")"; });
-    var linhas = ["Cada lançamento vira uma caixinha nova com meta igual ao valor dele e sai da lista deste mês. A caixinha começa vazia."];
+    var nomes = validos.map(function(it){ return (String(it.nome || "").trim() || "Sonho") + " (preço " + fmt(it.valor) + ")"; });
+    var linhas = ["Cada lançamento vira um sonho de curto prazo com o preço igual ao valor dele e sai da lista deste mês. O sonho começa sem nada guardado."];
     linhas.push(nomes.slice(0, 5).join(" · ") + (nomes.length > 5 ? " · e mais " + (nomes.length - 5) : ""));
     if(pulados) linhas.push(plural(pulados, "lançamento com valor zero ou negativo fica", "lançamentos com valor zero ou negativo ficam") + " no mês.");
     var ligados = validos.filter(function(it){ return it.cx && caixaDe(it.cx); }).length;
@@ -6466,17 +6586,17 @@
     var lab = document.createElement("label"); lab.className = "campoForm";
     var t = document.createElement("span"); t.textContent = "Onde criar";
     var sel = document.createElement("select");
-    [["", "Como caixinhas principais"]].concat(principaisCx().map(function(c){ return [c.id, "Dentro de “" + c.nome + "” (subcaixinhas)"]; })).forEach(function(o){
+    [["", "Como sonhos de curto prazo"]].forEach(function(o){
       var op = document.createElement("option"); op.value = o[0]; op.textContent = o[1]; sel.appendChild(op);
     });
     lab.append(t, sel);
-    confirmarLote(ancora, "Criar " + plural(validos.length, "caixinha", "caixinhas"), linhas, antes, antes + sai, lab, "Criar " + plural(validos.length, "caixinha", "caixinhas"), function(){
+    confirmarLote(ancora, "Virar " + plural(validos.length, "sonho", "sonhos"), linhas, antes, antes + sai, null, "Virar " + plural(validos.length, "sonho", "sonhos"), function(){
       var mae = sel.value ? caixaDe(sel.value) : null, criadas = [];
-      comDesfazer(plural(validos.length, "caixinha criada", "caixinhas criadas") + (mae ? " em “" + mae.nome + "”" : "") + " · sobra +" + fmt(sai), function(){
+      comDesfazer(plural(validos.length, "sonho criado", "sonhos criados") + " · sobra +" + fmt(sai), function(){
         if(mae) prepararMae(mae);
         validos.forEach(function(it, j){
           var cat = achar(estado.categorias, it.cat);
-          var cx = cxLimpa({id:id("cx"), nome:String(it.nome || "").trim() || "Caixinha", hex:mae ? mae.hex : (cat ? corCat(cat) : PAL_CAT[(estado.caixinhas.length + j) % PAL_CAT.length]),
+          var cx = cxLimpa({tipo:"sonho", horizonte:"curto", id:id("cx"), nome:String(it.nome || "").trim() || "Sonho", hex:mae ? mae.hex : (cat ? corCat(cat) : PAL_CAT[(estado.caixinhas.length + j) % PAL_CAT.length]),
             meta:it.valor, prazo:"", inicial:0, pai:mae ? mae.id : null, grupo:null});
           if(mae) inserirSub(mae, cx); else estado.caixinhas.push(cx);
           criadas.push(cx);
@@ -6544,7 +6664,7 @@
     sairSelecao();
   }, true);
   $("tNova").addEventListener("click", function(e){ e.stopPropagation(); if(vistaTrilho === "dividas") novaDivida(this); else novaCaixa(this); });
-  $("tPainel").addEventListener("click", function(){ if(vistaTrilho === "dividas") abrirDividas(); else abrirCaixas(); });
+  $("tPainel").addEventListener("click", function(){ if(vistaTrilho === "dividas") abrirDividas(); else abrirCaixas(null, vistaCx); });
   $("tVista").addEventListener("click", function(e){ var b = e.target.closest("button[data-v]"); if(b) trocarVista(b.dataset.v); });
   /* alternância no painel completo: fecha um, abre o outro (e o trilho acompanha) */
   Array.prototype.forEach.call(document.querySelectorAll("#caixas .visao, #dividas .visao"), function(g){
@@ -6552,7 +6672,7 @@
       var b = e.target.closest("button[data-v]"); if(!b || b.getAttribute("aria-pressed") === "true") return;
       var foco = focoAntesDaTela;
       fecharTela(b.dataset.v === "dividas" ? "caixas" : "dividas");
-      if(b.dataset.v === "dividas") abrirDividas(); else abrirCaixas();
+      if(b.dataset.v === "dividas") abrirDividas(); else abrirCaixas(null, b.dataset.v);
       focoAntesDaTela = foco;
       trocarVista(b.dataset.v);
     });
@@ -6561,7 +6681,7 @@
   $("fecharDividas").addEventListener("click", function(){ fecharTela("dividas"); });
   $("novaDivida").addEventListener("click", function(e){ e.stopPropagation(); novaDivida(this); });
   if(window.matchMedia){ var mqT = window.matchMedia("(min-width:1280px)"); (mqT.addEventListener ? mqT.addEventListener("change", desenharTrilho) : mqT.addListener(desenharTrilho)); }
-  $("rgCaixas").addEventListener("click", function(){ abrirCaixas(); });
+  $("rgCaixas").addEventListener("click", function(){ abrirCaixas(null, vistaCx); });
   $("fecharCaixas").addEventListener("click", function(){ fecharTela("caixas"); });
   $("novaCaixa").addEventListener("click", function(e){ e.stopPropagation(); novaCaixa(this); });
 
@@ -6585,7 +6705,8 @@
       {sep:true},
       {cabeca:"Ver"},
       {texto:"Comparar meses…", acao:function(){ abrirComparativo(); }},
-      {texto:"Caixinhas…", acao:function(){ abrirCaixas(); }},
+      {texto:"Sonhos…", acao:function(){ abrirCaixas(null, "sonhos"); }},
+      {texto:"Investimentos…", acao:function(){ abrirCaixas(null, "investimentos"); }},
       {texto:"Categorias e status…", acao:function(){ abrirAjustes(); }}
     ]);
   }
@@ -7810,7 +7931,7 @@ var SEED_DADOS = "";
         });
         if(cxE){
           var mini = document.createElement("i"); mini.className = "cxMini"; mini.style.setProperty("--c", corCx(cxE));
-          mini.title = "Volta da caixinha “" + nomeCompletoCx(cxE) + "”";
+          mini.title = "Tirado de “" + nomeCompletoCx(cxE) + "”";
           l.append(mini);
         }
         if(ehAuto){
