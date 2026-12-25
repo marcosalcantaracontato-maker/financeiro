@@ -33,7 +33,7 @@ export async function servir(){
 }
 export const navegador = () => chromium.launch(existsSync(CHROME) ? { executablePath: CHROME } : {});
 
-export async function abrirSite(doc, { largura = 1440, altura = 900 } = {}){
+export async function abrirSite(doc, { largura = 1440, altura = 900, esperar = true } = {}){
   const srv = await servir();
   const b = await navegador();
   const ctx = await b.newContext({ viewport: { width: largura, height: altura }, serviceWorkers: "block" }), page = await ctx.newPage(), erros = [];
@@ -52,7 +52,7 @@ export async function abrirSite(doc, { largura = 1440, altura = 900 } = {}){
   await ctx.route("**/auth/v1/**", r => r.fulfill({ status: 200, contentType: "application/json", body: "{}" }));
   await ctx.addInitScript(() => localStorage.setItem("financeiro-sessao", JSON.stringify({ access_token: "x", refresh_token: "y", expira: Date.now() + 9e6 })));
   await page.goto(srv.url);
-  await page.waitForFunction(id => window.orcamentoApp && orcamentoApp.dados().meses.some(m => m.id === id), doc.meses[0].id, { timeout: 15000 });
-  return { page, erros, doc: () => page.evaluate(() => orcamentoApp.dados()), banco: () => banco,
+  if(esperar) await page.waitForFunction(id => window.orcamentoApp && orcamentoApp.dados().meses.some(m => m.id === id), doc.meses[0].id, { timeout: 15000 });
+  return { page, erros, gravacoes: () => versao - 1, doc: () => page.evaluate(() => orcamentoApp.dados()), banco: () => banco,
     fechar: async () => { await b.close(); await srv.fechar(); } };
 }

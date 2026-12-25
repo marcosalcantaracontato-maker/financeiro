@@ -16,6 +16,10 @@ create table if not exists public.historico (
 
 create or replace function public.orcamento_versionar() returns trigger language plpgsql security definer set search_path = public as $$
 begin
+  -- uma aba antiga do site (formato menor) não pode gravar por cima de um documento de formato mais novo
+  if coalesce((new.dados->>'versao')::int, 0) < coalesce((old.dados->>'versao')::int, 0) then
+    raise exception 'formato do documento não pode voltar de % para %', old.dados->>'versao', new.dados->>'versao' using errcode = 'P0001';
+  end if;
   insert into historico(versao, dados, motivo) values (old.versao, old.dados, 'versão anterior');
   delete from historico where n <= (select max(n) - 500 from historico);  -- ponytail: guarda as 500 últimas; aumentar se o plano permitir
   new.versao := old.versao + 1;

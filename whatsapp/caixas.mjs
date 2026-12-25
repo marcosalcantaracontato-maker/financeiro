@@ -139,7 +139,12 @@ export function operar(doc, o, ctx){
     if(!cat) return { mudou: false, resposta: `❓ Em qual categoria entra a compra de "${cx.nome}"?` };
     const r = S.comprar(doc, cx, { mesId: ctx.mes.id, valor, cat, data: hoje(ctx.agora).iso });
     if(!r.ok) return { mudou: false, resposta: "Não deu para marcar como comprado: " + r.erro + "." };
-    return { mudou: true, resposta: `🎉 Sonho realizado: ${cx.nome} por ${brl(valor)} em ${ctx.mes.nome}${r.resgate > 0 ? ` (usou ${brl(r.resgate)} que estavam guardados)` : ""}.` };
+    return { mudou: true, limparUltimo: true, resposta: `🎉 Sonho realizado: ${cx.nome} por ${brl(valor)} em ${ctx.mes.nome}${r.resgate > 0 ? ` (usou ${brl(r.resgate)} que estavam guardados)` : ""}.\nPara desfazer: "reabre o sonho ${cx.nome}".` };
+  }
+  if(o.op === "reabrir"){
+    const r = S.reabrir(doc, cx);
+    if(!r.ok) return { mudou: false, resposta: `"${cx.nome}" não está marcado como realizado.` };
+    return { mudou: true, resposta: `↩️ Sonho reaberto: ${texto(doc, cx)}${r.aviso ? "\n⚠️ " + r.aviso : ""}` };
   }
   if(o.op === "transferir"){
     const para = porId(o.para), v = Math.round((o.valor || 0) * 100) / 100;

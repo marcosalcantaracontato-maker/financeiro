@@ -75,6 +75,7 @@
   function extras(doc, it){
     var p = [];
     if(it.cx && !(doc.caixinhas || []).some(function(c){ return c.id === it.cx; })) p.push("caixinha inexistente");
+    if(it.cx && it.destino === "mes" && (doc.caixinhas || []).some(function(c){ return c.id === it.cx && c.fim; })) p.push("esse sonho já foi realizado; reabra-o antes de guardar mais");
     if(it.dv && !(doc.dividas || []).some(function(x){ return x.id === it.dv; })) p.push("dívida inexistente");
     if(it.parcelas != null && !(Number(it.parcelas) >= 1 && Number(it.parcelas) <= 48)) p.push("parcelas inválidas");
     return p;

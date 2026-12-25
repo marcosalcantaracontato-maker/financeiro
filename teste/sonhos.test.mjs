@@ -63,4 +63,20 @@ const nao = (f, o = {}) => { const x = novo(); f(x); const q = S.comprar(x, x.ca
 nao(() => {}, {mesId:"sim"}); nao(() => {}, {mesId:"nao-existe"}); nao(() => {}, {valor:0});
 nao(x => { x.caixinhas[0].tipo = "investimento"; });
 nao(x => { x.caixinhas.push(cx({id:"s2", pai:"s1"})); });
+// reabrir depois de renomear o sonho: a entrada do resgate sai mesmo assim (acha pela ligação e pelo valor, não pelo nome)
+d = novo(); const antes2 = JSON.parse(JSON.stringify(d));
+assert(S.comprar(d, d.caixinhas[0], {mesId:"fev", valor:1900, cat:"k", data:"2026-12-25"}).ok);
+d.caixinhas[0].nome = "Lava e seca";
+r = S.reabrir(d, d.caixinhas[0]);
+assert(r.ok && !r.aviso, JSON.stringify(r));
+antes2.caixinhas[0].nome = "Lava e seca";
+assert.strictEqual(JSON.stringify(d), JSON.stringify(antes2));
+// entrada do resgate editada à mão: reabre, mas avisa que ela ficou no mês
+d = novo(); assert(S.comprar(d, d.caixinhas[0], {mesId:"fev", valor:1900, cat:"k", data:"2026-12-25"}).ok);
+d.meses[1].entradas[1].valor = 300;
+r = S.reabrir(d, d.caixinhas[0]);
+assert(r.ok && /entrada/i.test(r.aviso || ""), JSON.stringify(r));
+// compra sem data válida é recusada sem tocar em nada
+d = novo(); const antes3 = JSON.stringify(d);
+assert(!S.comprar(d, d.caixinhas[0], {mesId:"fev", valor:1900, cat:"k", data:""}).ok && JSON.stringify(d) === antes3);
 console.log("sonhos: ok");

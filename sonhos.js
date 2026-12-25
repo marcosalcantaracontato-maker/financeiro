@@ -74,6 +74,7 @@
     if(campos(cx).fim) return {ok:false, erro:"esse sonho já foi realizado"};
     if(!m) return {ok:false, erro:"escolha um mês real"};
     if(!(Number(o.valor) > 0)) return {ok:false, erro:"informe o valor pago"};
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(String(o.data))) return {ok:false, erro:"falta a data da compra"};
     var s = saldo(doc, cx), fora = statusDe(doc, "fora"), pend = [];
     reais(doc).forEach(function(x){
       (x.itens || []).forEach(function(it){
@@ -88,37 +89,37 @@
       m.entradas.push({nome:"Sonho realizado: " + cx.nome, valor:resgate, cx:cx.id});
       m.entrada = centavos(m.entradas.reduce(function(t, e){ return t + (Number(e.valor) || 0); }, 0));
     }
-    var det = {ref:"comprei:" + cx.id};
-    if(/^\d{4}-\d{2}-\d{2}$/.test(String(o.data))) det.data = o.data;
-    det.natureza = "despesa";
+    var det = {ref:"comprei:" + cx.id, data:o.data, natureza:"despesa"};
     var k = m.itens.length;
     while(k > 0 && vazio(m.itens[k - 1])) k--;
     m.itens.splice(k, 0, {nome:cx.nome, valor:centavos(Number(o.valor)), cat:o.cat || null, status:statusDe(doc, "pago"), det:det});
-    cx.fim = {data:det.data || "", valor:centavos(Number(o.valor)), mes:m.id, resgate:resgate, pendentes:pend};
+    cx.fim = {data:det.data, valor:centavos(Number(o.valor)), mes:m.id, resgate:resgate, pendentes:pend};
     return {ok:true, resgate:resgate};
   }
   function reabrir(doc, cx){
     var f = campos(cx).fim;
     if(!f) return {ok:false, erro:"esse sonho não está realizado"};
-    var m = (doc.meses || []).filter(function(x){ return x.id === f.mes; })[0];
+    var m = (doc.meses || []).filter(function(x){ return x.id === f.mes; })[0], aviso = "";
     if(m){
       m.itens = (m.itens || []).filter(function(it){ return !(it.det && it.det.ref === "comprei:" + cx.id); });
       if(!m.itens.length) m.itens.push({nome:"", valor:0, cat:null, status:null});
       var k = -1;
-      (m.entradas || []).forEach(function(e, i){ if(k < 0 && e.cx === cx.id && e.valor === f.resgate && e.nome === "Sonho realizado: " + cx.nome) k = i; });
+      /* a entrada do resgate é achada pela ligação e pelo valor (o sonho pode ter sido renomeado depois) */
+      (m.entradas || []).forEach(function(e, i){ if(k < 0 && f.resgate > 0 && e.cx === cx.id && e.valor === f.resgate) k = i; });
+      if(k < 0 && f.resgate > 0) aviso = "A entrada de " + f.resgate.toFixed(2).replace(".", ",") + " do que estava guardado não foi encontrada em " + (m.nome || "seu mês") + " (foi alterada ou removida): confira as entradas desse mês.";
       if(k > -1){
         m.entradas.splice(k, 1);
         if(!m.entradas.length) m.entradas.push({nome:"Entrada", valor:0});
         m.entrada = centavos(m.entradas.reduce(function(t, e){ return t + (Number(e.valor) || 0); }, 0));
       }
-    }
+    } else if(f.resgate > 0) aviso = "O mês da compra não existe mais: a entrada do que estava guardado não pôde ser desfeita.";
     f.pendentes.forEach(function(p){
       var x = (doc.meses || []).filter(function(y){ return y.id === p.mes; })[0];
       var it = x && (x.itens || []).filter(function(i){ return i.cx === cx.id && i.nome === p.nome && (i.valor || 0) === p.valor && modo(doc, i) === "fora"; })[0];
       if(it) it.status = p.status;
     });
     delete cx.fim;
-    return {ok:true};
+    return aviso ? {ok:true, aviso:aviso} : {ok:true};
   }
 
   var api = {campos:campos, tipoDe:tipoDe, secao:secao, saldo:saldo, grupos:grupos, comprar:comprar, reabrir:reabrir, HORIZONTES:HORIZONTES};

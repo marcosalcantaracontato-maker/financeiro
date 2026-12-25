@@ -39,6 +39,17 @@ assert(m.entradas.some(e => e.cx === maq.id && e.valor === 350) && m.itens.some(
 assert.deepStrictEqual([maq.fim.valor, maq.fim.resgate, X.saldo(d, maq)], [1900, 350, 0]);
 assert(/Realizados/.test(at("sonhos")) && /comprado/i.test(at("sonhos")));
 assert(!V.executar({acao:"caixinha", caixas:[cx({op:"comprar", cx:maq.id, valor:10})]}, d, ctx(d)).mudou);   // já realizado
+// "comprei" não é um lançamento que o "desfaz" tira: o robô esquece o último lançamento e ensina a reabrir
+assert(r === r && V.executar({acao:"caixinha", caixas:[cx({op:"criar", nome:"Cabo", meta:60})]}, d, ctx(d)).mudou);
+const cabo = d.caixinhas.find(c => c.nome === "Cabo");
+r = V.executar({acao:"caixinha", caixas:[cx({op:"comprar", cx:cabo.id})]}, d, ctx(d));
+assert(r.mudou && r.limparUltimo === true && /reabr/i.test(r.resposta), JSON.stringify(r));
+// guardar em sonho já realizado é recusado (o dinheiro sumiria dos totais)
+r = V.executar({acao:"lancar", certeza:true, itens:[it({nome:"Guardar cabo", valor:10, cx:cabo.id})]}, d, ctx(d, {ref:"WhatsApp · ref S9"}));
+assert(!r.mudou && /já foi realizado/.test(r.resposta), r.resposta);
+// reabrir pelo robô desfaz a compra
+r = V.executar({acao:"caixinha", caixas:[cx({op:"reabrir", cx:cabo.id})]}, d, ctx(d));
+assert(r.mudou && !cabo.fim && !m.itens.some(i => i.nome === "Cabo"), r.resposta);
 // comprei sem valor usa o preço; sem nada guardado usa a categoria de bens; investimento não se compra
 V.executar({acao:"caixinha", caixas:[cx({op:"criar", nome:"Monitor", meta:650})]}, d, ctx(d));
 const mon = d.caixinhas.find(c => c.nome === "Monitor");
@@ -56,3 +67,6 @@ const pr = V.prompt({quando: dez, tipo: "texto", texto: "x"}, d, ctx(d));
 assert(/Independência Financeira \| investimento/.test(pr) && !/Gestão da Vida/.test(pr) && !/Gestão da Vida/.test(V.SISTEMA), "prompt");
 assert(/comprei/i.test(V.atalho("ajuda", ctx(d)).resposta));
 console.log("sonhos (robô): ok");
+// o robô carimba o formato do documento (nunca para trás)
+assert.deepStrictEqual([V.carimbar({versao: 11}).versao, V.carimbar({}).versao, V.carimbar({versao: 13}).versao], [12, 12, 13]);
+console.log("sonhos (robô, formato): ok");

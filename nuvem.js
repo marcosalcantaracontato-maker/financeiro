@@ -99,6 +99,10 @@
       /* o banco tem versão nova: busca, junta com o que mudou aqui e grava o resultado */
       var dadosRemotos = r.dados ? Promise.resolve(r) : api("orcamento?id=eq.principal&select=versao,dados").then(function(l2){ return l2[0]; });
       return dadosRemotos.then(function(rr){
+        /* o banco está num formato mais novo que este app (aba antiga aberta): não dá para ler, e gravar por cima
+           apagaria o que a versão nova guardou. Para aqui, sem gravar, até a página ser recarregada. */
+        if(rr.dados && typeof rr.dados.versao === "number" && typeof app.versao === "number" && rr.dados.versao > app.versao)
+          throw new Error("este app está desatualizado — recarregue a página para atualizar (nada foi gravado)");
         var local = JSON.parse(localTxt);
         var junto = rr.dados;
         if(sync) junto = mesclar(JSON.parse(sync.base), local, rr.dados);
@@ -106,7 +110,7 @@
         else if(!app.semDadosLocais()) guardarConflito(local, "dados deste aparelho antes do primeiro login");
         if(!app.valido(junto)){ junto = rr.dados; guardarConflito(local, "a junção ficou inválida; ficou a versão do banco"); }
         if(JSON.stringify(app.dados()) !== localTxt) return rodada(n + 1);   /* mexeram na tela enquanto buscava */
-        if(JSON.stringify(junto) !== localTxt) app.aplicar(junto);
+        if(JSON.stringify(junto) !== localTxt && !app.aplicar(junto)) throw new Error("não consegui abrir os dados do banco — recarregue a página (nada foi gravado)");
         var novoTxt = JSON.stringify(app.dados());
         if(mesclar.igual(JSON.parse(novoTxt), rr.dados)){ gravar(K_SYNC, {versao:rr.versao, base:novoTxt}); return; }
         return enviar(novoTxt, rr.versao).then(function(ok){

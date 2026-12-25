@@ -10,3 +10,12 @@ try{
   assert.deepStrictEqual(s.erros, []);
   console.log("preservar: ok");
 } finally { await s.fechar(); }
+
+// campo desconhecido dentro de uma caixinha também sobrevive
+const s2 = await abrirSite(docBase({ caixinhas: [{ id: "c1", nome: "Viagem", hex: "#2F4E7A", meta: 0, prazo: "", inicial: 0, pai: null, grupo: null, amanha: { z: [3] } }] }));
+try{
+  assert.deepStrictEqual((await s2.doc()).caixinhas[0].amanha, { z: [3] });
+  await s2.page.evaluate(() => orcamentoApp.aplicar(orcamentoApp.dados()));
+  assert.deepStrictEqual((await s2.doc()).caixinhas[0].amanha, { z: [3] });
+  console.log("preservar (caixinha): ok");
+} finally { await s2.fechar(); }

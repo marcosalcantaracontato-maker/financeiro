@@ -39,6 +39,7 @@ async function mudarDoc(fn){
   for(let i = 0; i < 8; i++){
     const row = await lerDoc(), r = fn(row.dados);
     if(!r.mudou) return r;
+    V.carimbar(row.dados);
     const l = await db("orcamento?id=eq.principal&versao=eq." + row.versao, { method: "PATCH", headers: { Prefer: "return=representation" }, body: JSON.stringify({ dados: row.dados }) });
     if(l.length) return r;
     await new Promise(res => setTimeout(res, 300 * (i + 1)));
@@ -162,6 +163,7 @@ async function processar(msg){
     if(r.aprendidas) await aprender(r.aprendidas);
     if(r.confirmar) mudarEstado(x => { x.pergunta = r.confirmar; });
     if(r.limparPergunta) mudarEstado(x => { delete x.pergunta; });
+    if(r.limparUltimo) mudarEstado(x => { delete x.ultimoLancamento; });   /* "comprei" não é desfeito por "desfaz" */
     const proposta = { itens: r.itens || acao.itens || [], conteudo: acao.conteudo || "", duvida: r.pergunta || "", ref: r.ref || ctx.ref, aplicado: r.aplicado || [] };
     if(acao.acao === "resposta_duvida" && ctx.aguardando && r.mudou){
       await atualizar(ctx.aguardando.mensagemId, { situacao: "lancado", proposta });
