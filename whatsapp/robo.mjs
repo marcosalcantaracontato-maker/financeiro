@@ -2,7 +2,7 @@
 // lê o grupo do convite em WHATSAPP_CONVITE e conversa por lá: lança, confirma, corrige, muda status, pergunta
 // dúvidas e responde consultas sobre os dados do site (whatsapp/conversa.mjs decide; este arquivo é o WhatsApp).
 // Cada mensagem vira uma linha em "mensagens" (o id dela é a chave): nunca é tratada duas vezes.
-import makeWASocket, { useMultiFileAuthState, DisconnectReason, downloadMediaMessage, fetchLatestBaileysVersion, fetchLatestWaWebVersion, Browsers, getContentType } from "@whiskeysockets/baileys";
+import makeWASocket, { useMultiFileAuthState, DisconnectReason, downloadMediaMessage, fetchLatestBaileysVersion, fetchLatestWaWebVersion, Browsers, getContentType } from "baileys";   /* 7.0.2 estável (05/12/2026); a rc14 ficava surda entre as quedas 500 */
 import QRCode from "qrcode";
 import pino from "pino";
 import { readFileSync, writeFileSync, existsSync, mkdirSync, appendFileSync } from "fs";
@@ -251,6 +251,7 @@ function receber(lista){
     if(!msg || V.doRobo(msg.texto) || msg.quando < new Date(e.inicio)) continue;
     if(fila.some(x => x.id === msg.id)) continue;
     fila.push(msg);
+    log("recebida:", msg.id, "atraso", Math.round((Date.now() - msg.quando) / 1000) + " s");
   }
   fila.sort((a, b) => a.quando - b.quando);
   andar();
