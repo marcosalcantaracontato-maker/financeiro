@@ -39,7 +39,7 @@ V.executar({acao:"lancar", certeza:true, itens:[it({destino:"entrada", nome:"Res
 assert.strictEqual(X.saldo(d, d.caixinhas[0]), 250);
 const cx = o => ({op:"", cx:"", nome:"", meta:-1, prazo:"", inicial:-1, mae:"", grupo:"", para:"", valor:-1, ...o});
 r = V.executar({acao:"caixinha", caixa:cx({op:"criar", nome:"Carro", meta:20000, prazo:"2028-06"})}, d, ctx(d));
-assert(r.mudou && /Caixinha criada: Carro/.test(r.resposta)); const carro = d.caixinhas.find(c => c.nome === "Carro");
+assert(r.mudou && /Sonho criado: Carro/.test(r.resposta)); const carro = d.caixinhas.find(c => c.nome === "Carro");
 assert(!V.executar({acao:"caixinha", caixa:cx({op:"criar", nome:"carro"})}, d, ctx(d)).mudou);   // duplicada
 r = V.executar({acao:"caixinha", caixa:cx({op:"editar", cx:carro.id, nome:"Carro novo", meta:25000})}, d, ctx(d));
 assert(r.mudou && carro.nome === "Carro novo" && carro.meta === 25000 && carro.prazo === "2028-06");
@@ -200,7 +200,7 @@ console.log("fase2 projeto5: ok");
   assert(rm.mudou, rm.resposta);
   assert.deepStrictEqual(dm.caixinhas.map(c => c.nome + (c.pai ? "<" + dm.caixinhas.find(x => x.id === c.pai).nome : "")),
     ["Viagem", "Habilitação", "Passaporte", "Casamento", "Festa<Casamento", "Lua de mel<Casamento"]);
-  assert.strictEqual((rm.resposta.match(/Caixinha criada/g) || []).length, 5);
+  assert.strictEqual((rm.resposta.match(/(Sonho|Investimento) criado/g) || []).length, 5);
   assert.strictEqual((rm.resposta.match(/github\.io/g) || []).length, 1);   // link uma vez só
   rm = V.executar({acao:"teto", tetos:[{op:"definir", alvo:"k", pct:10}, {op:"definir", alvo:"t", pct:5}]}, dm, cm);
   assert(rm.mudou && dm.tetos.lista.length === 2);

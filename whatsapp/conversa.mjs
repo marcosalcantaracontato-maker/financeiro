@@ -20,7 +20,8 @@ const AJUDA = `O que dá para pedir:
 • Entrada: "caiu 1.500 da CapiHub"
 • Status: "paguei a luz", "adia a academia", "cancela o Spotify"
 • Parcelado/fixo: "tênis 300 em 3x", "internet 99 todo mês dia 10"
-• Caixinhas: "guarda 200 na viagem", "tira 50 da reserva", "passa 100 da reserva pra viagem", "cria a caixinha Carro com meta de 20 mil", "caixinhas"
+• Sonhos: "quero comprar uma máquina de lavar de 2 mil, curto prazo", "guarda 200 na máquina de lavar", "comprei a máquina de lavar por 1.900", "sonhos"
+• Investimentos: "cria o investimento Reserva de Emergência com meta de 40 mil", "guarda 300 na reserva", "tira 50 da reserva", "passa 100 da reserva pra viagem", "investimentos"
 • Dívidas: "cadastra a dívida Nubank de 7 mil", "paguei 500 do Nubank", "a dívida do Nubank subiu 1000 em outubro", "liga o pagamento do Henrique à dívida Mercado RNA", "dívidas"
 • Corrigir: "muda o almoço para 38", "era Transporte", "apaga o último", ou "desfaz"
 • Tetos: "teto de Despesas Pessoais 10%", "tetos", "tira o teto de Lazer"
@@ -63,7 +64,9 @@ export function atalho(texto, ctx){
     const nome = /mes$/.test(rm[1]) ? C.hoje(ctx.agora).mes : MESES_PT[norm(rm[1])], m = C.mesPorNome(ctx.doc, nome);
     return { resposta: m ? C.textoMes(ctx.doc, m) : `Ainda não existe o mês ${nome} no site.` };
   }
-  if(/^(caixinhas|minhas caixinhas|como estao (as )?(minhas )?caixinhas)$/.test(t)) return { resposta: X.textoTodas(ctx.doc) };
+  if(/^(sonhos|meus sonhos|como estao (os )?(meus )?sonhos)$/.test(t)) return { resposta: X.textoTodas(ctx.doc, "sonho", ctx.agora) };
+  if(/^(investimentos|meus investimentos|como estao (os )?(meus )?investimentos)$/.test(t)) return { resposta: X.textoTodas(ctx.doc, "investimento", ctx.agora) };
+  if(/^(caixinhas|minhas caixinhas|como estao (as )?(minhas )?caixinhas|guardado|quanto (eu )?(ja )?(tenho )?guard(ei|ado))$/.test(t)) return { resposta: X.textoTodas(ctx.doc, "", ctx.agora) };
   if(/^(dividas|minhas dividas|como estao (as )?(minhas )?dividas|quanto (eu )?devo)$/.test(t)) return { resposta: Y.textoTodas(ctx.doc) };
   if(/^(desafios|meus desafios|como estao (os )?(meus )?desafios)$/.test(t)) return { resposta: textoDesafios(ctx.doc, ctx.agora) };
   if(/^(tetos|meus tetos|como estao (os )?(meus )?tetos)$/.test(t)) return { resposta: textoTetos(ctx.doc, C.mesAtual(ctx.doc, ctx.agora), ctx.agora) };
@@ -141,27 +144,26 @@ export function alertasTetos(doc, itens){
 export const recorrentesDoDia = (doc, agora) => { const m = C.mesAtual(doc, agora); return m ? A.recorrentesFaltando(doc, m).map(x => `🔁 ${x.nome} ainda não está em ${m.nome}`) : []; };
 export const tetosDoDia = (doc, agora) => { const m = C.mesAtual(doc, agora); return m ? T.situacao(doc, m).filter(x => x.faixa !== "ok").map(x => `${ROT[x.faixa]} ${x.nome} ${isFinite(x.uso) ? Math.round(x.uso * 100) + "%" : ""}`) : []; };
 
-/* lançamentos que o Claude pode apontar para mudar status/corrigir: mês atual e anterior + Gestão da Vida em aberto */
+/* lançamentos que o Claude pode apontar para mudar status/corrigir: mês atual e anterior */
 export function linhas(doc, agora){
   const reais = doc.meses.filter(m => m.tipo !== "cenario"), atual = C.mesAtual(doc, agora);
   const i = atual ? reais.indexOf(atual) : reais.length - 1;
   const meses = reais.slice(Math.max(0, i - 1), i + 1), out = [];
   meses.forEach(m => m.itens.forEach(it => { if(it.nome) out.push({ n: out.length + 1, onde: m.id, rotulo: m.nome, nome: it.nome, valor: it.valor || 0, status: it.status }); }));
-  (doc.vida || []).filter(v => !v.arq).forEach(v => out.push({ n: out.length + 1, onde: "vida", rotulo: "Gestão da Vida", nome: v.nome, valor: v.valor || 0, status: v.status, id: v.id }));
   return out;
 }
 
 const ITEM = { type: "object", required: ["destino", "nome", "valor", "mes", "cat", "status", "venc", "natureza", "descricao"], properties: {
-  destino: { enum: ["mes", "entrada", "vida"] }, nome: { type: "string" }, valor: { type: "number" }, mes: { type: "string" }, cat: { type: "string" },
+  destino: { enum: ["mes", "entrada"] }, nome: { type: "string" }, valor: { type: "number" }, mes: { type: "string" }, cat: { type: "string" },
   status: { type: "string" }, venc: { type: "string" }, natureza: { type: "string" }, descricao: { type: "string" },
   parcelas: { type: "integer" }, freq: { type: "string" }, cx: { type: "string" }, dv: { type: "string" }, data: { type: "string" } } };
 ITEM.required.push("parcelas", "freq", "cx", "dv", "data");
 const DIVIDA = { type: "object", required: ["op", "dv", "nome", "valor", "prazo", "mes", "busca"], properties: {
   op: { enum: ["", "criar", "editar", "aumentar", "ligar", "desligar", "excluir", "consultar"] }, dv: { type: "string" }, nome: { type: "string" }, valor: { type: "number" }, prazo: { type: "string" },
   mes: { type: "string" }, busca: { type: "string" } } };
-const CAIXA = { type: "object", required: ["op", "cx", "nome", "meta", "prazo", "inicial", "mae", "grupo", "para", "valor", "origem"], properties: {
-  origem: { enum: ["", "novo", "geral"] },
-  op: { enum: ["", "criar", "editar", "excluir", "transferir", "consultar"] }, cx: { type: "string" }, nome: { type: "string" }, meta: { type: "number" },
+const CAIXA = { type: "object", required: ["op", "cx", "nome", "meta", "prazo", "inicial", "mae", "grupo", "para", "valor", "origem", "tipo", "horizonte"], properties: {
+  origem: { enum: ["", "novo", "geral"] }, tipo: { enum: ["", "sonho", "investimento"] }, horizonte: { enum: ["", "curto", "medio", "longo"] },
+  op: { enum: ["", "criar", "editar", "excluir", "transferir", "comprar", "consultar"] }, cx: { type: "string" }, nome: { type: "string" }, meta: { type: "number" },
   prazo: { type: "string" }, inicial: { type: "number" }, mae: { type: "string" }, grupo: { type: "string" }, para: { type: "string" }, valor: { type: "number" } } };
 const TETO = { type: "object", required: ["op", "alvo", "pct"], properties: { op: { enum: ["", "definir", "remover", "alerta"] }, alvo: { type: "string" }, pct: { type: "number" } } };
 const DESAFIO = { type: "object", required: ["op", "id", "nome", "tipo", "alvo", "palavra", "meta", "inicio", "data"], properties: {
@@ -182,7 +184,7 @@ Escolha UMA ação:
 - "lancar": gasto, conta, compra, pagamento ou entrada de dinheiro novo → preencha "itens".
 - "status": mudar o status de lançamento(s) que já existem ("paguei a luz" → status já pago; "adia a academia" → adiado; "cancela o Spotify" → cancelado) → "alvos" com n e novoStatus.
 - "corrigir": mudar nome, valor, categoria ou apagar lançamento(s) existentes ("muda o almoço para 38", "apaga o último") → "alvos".
-- "caixinha": criar, editar (nome, meta, prazo, saldo inicial, grupo), excluir, transferir entre caixinhas ou consultar caixinhas → preencha "caixas" com UMA operação por caixinha, na ordem (pediu várias = várias operações; nunca deixe nenhuma de fora). Guardar dinheiro numa caixinha ou tirar dela NÃO é "caixinha": é "lancar" (veja abaixo).
+- "caixinha": SONHOS (o que ele quer comprar ou conquistar: tem preço, seção de prazo e termina em "comprei") e INVESTIMENTOS (o que ele guarda para ficar: reserva de emergência, independência financeira) → preencha "caixas" com UMA operação por sonho/investimento, na ordem (pediu várias = várias operações; nunca deixe nenhuma de fora). Operações: criar ("quero comprar uma máquina de lavar de 2 mil, curto prazo" → op criar, tipo "sonho", nome, meta 2000 = o PREÇO, horizonte "curto"; "cria o investimento Reserva com meta de 40 mil" → tipo "investimento"; sem dizer o tipo: desejo de compra, viagem ou conquista = "sonho", dinheiro para ficar guardado = "investimento"; sonho sem preço: meta -1, o código pergunta), editar (nome, preço/meta, prazo, saldo inicial, tipo, horizonte), excluir, transferir entre eles, comprar ("comprei a máquina de lavar por 1.900", "realizei o sonho da viagem" → op comprar, cx, valor pago; sem valor: -1 e o código usa o preço), consultar ("sonhos" → tipo "sonho"; "investimentos" → tipo "investimento"; os dois → tipo ""). "horizonte": curto (até 3 meses), medio (até 1 ano), longo (acima); "" = não disse/não mudar. Guardar dinheiro para um sonho ou investimento, ou tirar dele, NÃO é "caixinha": é "lancar" (veja abaixo). Ele pode chamar qualquer um deles de "caixinha": é a mesma coisa.
 - "divida": dívidas (o que o Marcos deve e vai pagando aos poucos; lista DÍVIDAS, separada das caixinhas): cadastrar ("cadastra a dívida Nubank de 7 mil" → op criar, nome, valor), aumentar ("a dívida do Nubank subiu 1000", "gastei mais 1000 no cartão do Nubank" → op aumentar, dv, valor; "mes" = nome do mês em português se ele disser quando, ex. "subiu 1000 em outubro" → "outubro", senão ""), ligar um lançamento que JÁ EXISTE à dívida ("liga o pagamento do Henrique à dívida Mercado RNA" → op ligar, dv, "busca" = palavra que identifica o lançamento, ex. "henrique"), desligar ("desliga o pagamento do Henrique da dívida" → op desligar, dv, busca), editar (nome, valor inicial, prazo), excluir ou consultar → "dividas" com uma operação por dívida. Campos que não mudam: textos "", valor -1; "prazo" AAAA-MM ("-" tira). PAGAR uma dívida ("paguei 500 do Nubank") NÃO é "divida": é "lancar" com dv. Fora de "divida": "dividas" [].
 - "teto": definir/mudar o teto de gasto (% da entrada do mês) de um grupo, categoria ou subcategoria ("teto de Despesas Pessoais 10%"), remover ("tira o teto de Lazer") ou mudar o aviso ("avisa com 70%") → "tetos": uma operação por teto pedido, cada uma com op definir|remover|alerta, "alvo" = id EXATO do grupo (lista GRUPOS) ou da categoria/subcategoria (lista CATEGORIAS), "pct" = a porcentagem (em alerta, o % do aviso). Fora de "teto": "tetos" [].
 - "desafio": criar ("desafio 30 dias sem delivery" → tipo "sem", alvo = id da categoria/grupo e/ou palavra; "desafio academia 20 dias" → tipo "marcar"), marcar um dia cumprido ("fui na academia hoje" → op marcar, id do desafio, data AAAA-MM-DD), desmarcar, editar (nome, meta), encerrar, reabrir, excluir ou consultar → preencha "desafios" com uma operação por desafio pedido. "meta" em dias (0 = sem meta; -1 = não mudar). "inicio" AAAA-MM-DD ("" = hoje). Fora de "desafio": "desafios" [].
@@ -192,16 +194,17 @@ Escolha UMA ação:
 - "consulta": pergunta sobre os dados → responda em "resposta", curto (WhatsApp), usando SÓ os números dos DADOS (não recalcule nada que já esteja lá; some só o que for pedido). Se não der para responder com os dados, diga. Listas: SEMPRE um item por linha começando com "• " (nunca vários itens na mesma linha separados por vírgula ou "·"), com um título por seção. Nunca diga que não pode mudar o formato das respostas.
 - "conversa": cumprimento, agradecimento ou algo fora de finanças → "resposta" curta e cordial; nada muda.
 Regras dos itens:
-- destino "mes" (gasto): "mes" = nome do mês em português em que aconteceu/vence (sem dizer: o mês da mensagem). destino "entrada" (dinheiro que entra): com "mes", cat "" e status "". destino "vida": sonho, projeto, objetivo, obrigação ou tarefa que não é gasto feito, com natureza objetivo|projeto|obrigacao|atividade|despesa e "mes" "".
+- destino "mes" (gasto): "mes" = nome do mês em português em que aconteceu/vence (sem dizer: o mês da mensagem). destino "entrada" (dinheiro que entra): com "mes", cat "" e status "". "natureza": sempre "".
+- Desejo de compra ou sonho ("quero comprar X", "meu sonho é Y") NÃO é "lancar": é "caixinha" com op criar e tipo "sonho". Tarefa, obrigação ou projeto que não é compra nem gasto feito: use "conversa" e responda que você não guarda mais esse tipo de anotação; se for uma conta a pagar, ofereça lançar no mês com vencimento.
 - "cat": id EXATO da lista de categorias, a subcategoria mais específica. "status": id EXATO da lista de status. Gasto relatado ou comprovante sem dizer se foi pago → já pago (isso sozinho não é dúvida).
 - "data": AAAA-MM-DD do dia em que o gasto/entrada aconteceu ("ontem", "sexta", data do comprovante); sem indicação, "" (vale a data da mensagem).
 - "venc": AAAA-MM-DD se for conta com vencimento, senão "". "descricao": detalhe curto útil ou "".
 - Nota/comprovante = um item com o total. Vários gastos diferentes = vários itens.
 - "parcelas": 1, ou o número de vezes em compra parcelada ("300 em 3x" → valor 300 TOTAL e parcelas 3). "freq": "" ou a recorrência de conta fixa ("todo mês" → mensal; também semanal, quinzenal, bimestral, trimestral, semestral, anual).
-- "cx": "" ou o id EXATO da caixinha. Guardar ("guarda 200 na viagem") = destino "mes", cx da caixinha, status já pago, cat "" (o código escolhe a de reserva). Tirar/resgatar ("tira 50 da reserva") = destino "entrada" com cx.
+- "cx": "" ou o id EXATO do sonho/investimento (lista SONHOS E INVESTIMENTOS). Guardar ("guarda 200 na viagem") = destino "mes", cx, status já pago (ou a pagar se disser "vou guardar"), cat "" (o código escolhe a de reserva). Tirar/resgatar ("tira 50 da reserva") = destino "entrada" com cx.
 - "dv": "" ou o id EXATO da dívida. Pagar dívida ("paguei 500 do Nubank", "parcela do empréstimo 300") = destino "mes", dv da dívida, cx "", status já pago (ou a pagar se ainda vai pagar), cat "" (o código usa Quitação de Dívidas). Nunca cx e dv juntos.
 - REGRAS APRENDIDAS: se o nome do gasto bate com uma regra, use a categoria dela.
-Regras de cada operação de caixa: campos que não mudam: textos "", números -1 (meta, inicial, valor). "prazo" AAAA-MM (ou "-" para tirar o prazo). "mae": id da caixinha mãe ao criar subcaixinha (se a mãe está sendo criada nesta mesma mensagem, o NOME dela, e a mãe vem antes na lista), senão "". "cx": a caixinha alvo (em transferir, a de origem) e "para" a de destino. Ao criar com valor ("cria a sub Hotel na Viagem e põe 100"): "valor" 100 e "origem" "novo" (dinheiro novo); "origem" "geral" só se disser que sai do que já estava na caixinha ("tira 100 do que já tinha", "dos 500"). Fora de "caixinha": "caixas" [].
+Regras de cada operação de "caixas": campos que não mudam: textos "", números -1 (meta, inicial, valor); "tipo" e "horizonte" "" quando não mudam. "prazo" AAAA-MM (ou "-" para tirar o prazo). "mae": id da caixinha mãe ao criar subcaixinha (se a mãe está sendo criada nesta mesma mensagem, o NOME dela, e a mãe vem antes na lista), senão "". "cx": a caixinha alvo (em transferir, a de origem) e "para" a de destino. Ao criar com valor ("cria a sub Hotel na Viagem e põe 100"): "valor" 100 e "origem" "novo" (dinheiro novo); "origem" "geral" só se disser que sai do que já estava na caixinha ("tira 100 do que já tinha", "dos 500"). Fora de "caixinha": "caixas" [].
 Regras dos alvos: "n" = número da linha em LANÇAMENTOS. Campos que não mudam: novoStatus "", nome "", valor 0, cat "", apagar false. "o último" = o de maior n do mês atual.
 certeza = false se houver dúvida real (valor ilegível, categoria ambígua, não dá para saber qual lançamento); explique em "duvida" como UMA pergunta curta e direta ao Marcos. Se certeza true, duvida "".
 "conteudo": uma frase do que a mensagem diz/mostra. Campos sem uso: listas vazias e textos "".`;
@@ -224,8 +227,8 @@ ${C.dadosParaPergunta(doc, msg.quando)}
 STATUS (id | nome | significado):
 ${doc.status.map(s => s.id + " | " + s.nome + " | " + (sig[s.modo] || s.modo)).join("\n")}
 
-CAIXINHAS (id | nome | nível | saldo | meta | prazo):
-${X.lista(doc)}
+SONHOS E INVESTIMENTOS (id | nome | tipo | seção | nível | já guardado | preço ou meta | prazo):
+${X.lista(doc, msg.quando)}
 
 DÍVIDAS (id | nome | falta | total | prazo):
 ${Y.lista(doc)}
@@ -352,10 +355,10 @@ export function executar(a, doc, ctx){
   C.ajustarSobras(doc);
   if(a.acao === "sobra") return { ...C.responderSobra(doc, ctx.pergunta, a.resp, L.mesPara), situacao: "consulta", limparPergunta: true };
   if(a.acao === "caixinha"){
-    if(!a.caixa || !a.caixa.op) return { mudou: false, resposta: "❓ " + (a.duvida || "O que fazer com a caixinha?"), situacao: "consulta" };
+    if(!a.caixa || !a.caixa.op) return { mudou: false, resposta: "❓ " + (a.duvida || "O que fazer com o sonho ou investimento?"), situacao: "consulta" };
     const mes = C.mesAtual(doc, ctx.agora), pago = doc.status.find(s => s.modo === "pago");
     const guardar = (cx, v) => L.lancar(doc, [{ destino: "mes", mes: mes.nome, nome: "Guardar " + cx.nome, valor: v, cat: catCaixa(doc, cx.id), status: pago ? pago.id : null, cx: cx.id }], ctx.ref, C.hoje(ctx.agora).iso);
-    const r = X.operar(doc, a.caixa, { mes, confirmado: !!ctx.confirmado, idNovo, guardar });
+    const r = X.operar(doc, a.caixa, { mes, confirmado: !!ctx.confirmado, idNovo, guardar, agora: ctx.agora });
     return { ...r, resposta: r.resposta + (r.mudou ? "\n" + C.SITE : ""), situacao: "consulta", limparPergunta: !!ctx.confirmado };
   }
   if(a.acao === "divida"){
