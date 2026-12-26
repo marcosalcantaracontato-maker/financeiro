@@ -44,6 +44,15 @@ try {
   const tabs=await cdp('Target.getTargets');const target=tabs.targetInfos.find(t=>t.type==='page');if(!target)throw Error('Chrome did not create a page');
   sessionId=(await cdp('Target.attachToTarget',{targetId:target.targetId,flatten:true})).sessionId;
   async function evaluate(expression,awaitPromise=false){const r=await cdp('Runtime.evaluate',{expression,awaitPromise,returnByValue:true});if(r.exceptionDetails)throw Error(r.exceptionDetails.exception?.description||r.exceptionDetails.text);return r.result.value;}
+  async function viewport(width,height=1000){
+    await cdp('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false});
+    await pause(120);
+  }
+  async function variant(k){
+    await viewport(k>=2?1366:390,k>=2?1000:844);
+    await evaluate(`(()=>{if(lastroNavigation.variant%2!==${k}%2)document.getElementById('theme').click();})()`);
+    if(await evaluate('lastroNavigation.variant')!==k)throw Error('Formato/tema automático incorreto '+k);
+  }
   await cdp('Runtime.enable'); await cdp('Page.enable');
   await cdp('Page.addScriptToEvaluateOnNewDocument',{source:`(()=>{
     if(top===self)return;
@@ -86,7 +95,7 @@ try {
   await evaluate('document.querySelector(".live-row:nth-child(3)").click()');
   await evaluate(`(()=>{const f=n=>document.querySelector('[data-field="'+n+'"]');f('Valor').value='50,50';document.querySelector('[data-route="!S02"]').click()})()`);
   assert(await evaluate('document.getElementById("engine").contentWindow.lastroMotor.resumo().saldo===449.5'),'edição de lançamento e recálculo');
-  for(let i=0;i<4;i++){await evaluate(i%2===0?'document.getElementById("theme").click()':'document.getElementById("format").click()');assert(await evaluate('document.getElementById("stage").textContent.includes("Teste LASTRO")'),'formato/tema '+(i+1)+' preserva lançamento');}
+  for(let i=0;i<4;i++){await variant(i);assert(await evaluate('document.getElementById("stage").textContent.includes("Teste LASTRO")'),'formato/tema '+(i+1)+' preserva lançamento');}
   await click('S07');await click('S08');
   await evaluate(`(()=>{const f=n=>document.querySelector('[data-field="'+n+'"]');f('Descrição').value='Sonho teste';f('Preço').value='250';f('Guardado inicialmente').value='20';document.querySelector('[data-route="!S07"]').click()})()`);
   assert(await evaluate('document.getElementById("engine").contentWindow.lastroMotor.resumo().caixas.some(x=>x.nome==="Sonho teste"&&x.efetivo===20)'),'criação de sonho e saldo efetivo');
@@ -138,9 +147,19 @@ try {
   await click('B34');
   await evaluate(`(()=>{const f=n=>document.querySelector('[data-field="'+n+'"]');f('Valor').value='20';document.querySelector('[data-route="!S19"]').click()})()`);
   assert(await evaluate('document.getElementById("engine").contentWindow.lastroMotor.resumo().dividas.some(x=>x.nome==="Dívida teste"&&x.situacao.falta===180)'),'pagamento pelo fluxo B34');
+  assert(await evaluate('!document.getElementById("format")'),'seletor manual removido');
+  await variant(0);
+  await evaluate(`lastroNavigation.open('S03');document.querySelector('[data-field="Descrição"]').value='Rascunho responsivo';`);
+  await viewport(1158);
+  assert(await evaluate(`lastroNavigation.variant===2&&document.querySelector('[data-field="Descrição"]').value==='Rascunho responsivo'`),'redimensionamento preserva rascunho');
+  for(const width of [320,390,768,1060,1158,1366,1920]){
+    await viewport(width,900);
+    const state=await evaluate(`(()=>{lastroNavigation.open('S01');const box=document.getElementById('previewBox'),stage=document.getElementById('stage');return {variant:lastroNavigation.variant,width:stage.getBoundingClientRect().width,available:box.clientWidth,surfaces:stage.querySelectorAll('.reading-surface').length,art:!!stage.querySelector('.artwork')};})()`);
+    assert(state.variant===(width>=1060?2:0)&&state.width<=state.available+2&&state.surfaces>0&&state.art,'layout automático '+width+'px, superfícies e arte');
+  }
   const matrix=[];
   for(let k=0;k<4;k++){
-    await evaluate(`(()=>{let n=lastroNavigation.variant;if((n>=2)!==(${k}>=2))document.getElementById('format').click();n=lastroNavigation.variant;if(n%2!==${k}%2)document.getElementById('theme').click();})()`);
+    await variant(k);
     const result=await evaluate(`(()=>{const failures=[],clipping=[];let opened=0;for(const r of Object.values(LASTRO_SCREENS).filter(x=>x.k===${k})){try{lastroNavigation.open(r.code);if(lastroNavigation.screen!==r.code)failures.push({code:r.code,reason:'destino '+lastroNavigation.screen});else if(!document.getElementById('stage').children.length)failures.push({code:r.code,reason:'vazio'});else opened++;const root=document.getElementById('stage').firstElementChild,bounds=root.getBoundingClientRect();let n=0;for(const e of root.querySelectorAll('button,input,select')){if(e.hidden||e.closest('[hidden]')||!e.getClientRects().length)continue;const b=e.getBoundingClientRect();if(b.bottom>bounds.bottom+3&&!e.closest('.live-list'))n++;}if(n)clipping.push({code:r.code,n});}catch(e){failures.push({code:r.code,reason:e.message});}}return {variant:${k},opened,failures,clipping};})()`);
     matrix.push(result);console.log('Matriz',JSON.stringify(result));
   }
@@ -214,7 +233,7 @@ try {
   }
   const smoke=[];
   for(let k=0;k<4;k++){
-    await evaluate(`(()=>{let n=lastroNavigation.variant;if((n>=2)!==(${k}>=2))document.getElementById('format').click();n=lastroNavigation.variant;if(n%2!==${k}%2)document.getElementById('theme').click();})()`);
+    await variant(k);
     const r=await evaluate(`(()=>{const w=document.getElementById('engine').contentWindow;w.alert=()=>{};w.confirm=()=>false;const sair=w.nuvem.sair;w.nuvem.sair=()=>{};const base=w.orcamentoApp.dados(),failures=[];let controls=0,fields=0;const stage=document.getElementById('stage');
       for(const r of Object.values(LASTRO_SCREENS).filter(x=>x.k===${k})){
         lastroNavigation.open(r.code);const initial=[...stage.querySelectorAll('button')].filter(b=>!b.disabled&&!b.hidden&&!b.closest('[hidden]'));fields+=stage.querySelectorAll('[data-field]').length;
