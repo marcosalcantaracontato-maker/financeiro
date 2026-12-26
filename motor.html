@@ -8178,10 +8178,22 @@ var SEED_DADOS = "";
         else if(op==="moverCaixa"){caixaValida();exigir(!temSubs(cx),"Caixa com subs não pode ser movida.");var pai=caixaDe(r.destino);if(pai){exigir(pai!==cx&&!pai.pai&&tipoCx(pai)===tipoCx(cx)&&!pai.fim,"Destino inválido.");prepararMae(pai);estado.caixinhas.splice(estado.caixinhas.indexOf(cx),1);cx.pai=pai.id;cx.grupo=null;inserirSub(pai,cx);}else{cx.pai=null;cx.grupo=null;}}
         else if(op==="excluirCaixa"){caixaValida();subsDe(cx).forEach(function(x){x.pai=null;x.hex=cx.hex;x.grupo=cx.grupo||null;});estado.meses.forEach(function(x){x.itens.forEach(function(y){if(y.cx===cx.id)y.cx=null;});x.entradas.forEach(function(y){if(y.cx===cx.id)delete y.cx;});x.transferencias=(x.transferencias||[]).filter(function(t){return t.de!==cx.id&&t.para!==cx.id;});});estado.caixinhas.splice(estado.caixinhas.indexOf(cx),1);}
         else if(op==="aumentarDivida"){positivo();dividaValida();reais();dv.aumentos.push({mes:alvo.id,valor:valor});}
-        else if(op==="editarDivida"){dividaValida();positivo();exigir(texto(r.nome),"Informe nome.");dv.nome=texto(r.nome);dv.valor=valor;dv.prazo=r.prazo||"";if(r.hex)dv.hex=corValida(r.hex);}
+        else if(op==="editarDivida"){dividaValida();exigir(Number.isFinite(valor)&&valor>=0,"Informe um valor inicial válido.");exigir(texto(r.nome),"Informe nome.");dv.nome=texto(r.nome);dv.valor=valor;dv.prazo=r.prazo||"";if(r.hex)dv.hex=corValida(r.hex);}
         else if(op==="excluirDivida"){dividaValida();estado.meses.forEach(function(x){x.itens.forEach(function(y){if(y.dv===dv.id)delete y.dv;});});estado.dividas.splice(estado.dividas.indexOf(dv),1);}
         else if(op==="habito"||op==="editarHabito"||op==="encerrarHabito"||op==="excluirHabito"||op==="marcarHabito"){estado.desafios=estado.desafios||[];var h=achar(estado.desafios,r.objeto);if(op==="habito"||op==="editarHabito"){exigir(texto(r.nome)&&/^\d{4}-\d{2}-\d{2}$/.test(r.inicio)&&Number.isInteger(r.meta)&&r.meta>=0,"Confira nome, data e meta.");if(r.tipo==="sem")exigir(r.alvo||texto(r.palavra),"Escolha categoria ou palavra.");if(op==="habito"){h={id:desafiosCalc.novoId(),dias:[]};estado.desafios.push(h);}exigir(h,"Selecione hábito.");Object.assign(h,{nome:texto(r.nome),tipo:r.tipo,inicio:r.inicio,meta:r.meta});if(r.tipo==="sem"){h.alvo=r.alvo;h.palavra=texto(r.palavra);delete h.dias;}else{h.dias=h.dias||[];delete h.alvo;delete h.palavra;}}else{exigir(h,"Selecione hábito.");if(op==="excluirHabito")estado.desafios.splice(estado.desafios.indexOf(h),1);else if(op==="encerrarHabito"){if(h.fim)delete h.fim;else h.fim=hojeISO();}else{exigir(h.tipo==="marcar"&&!h.fim,"Hábito não permite marcação.");desafiosCalc.marcar(h,hojeISO(),!!r.sim);}}}
-        else if(op==="categoriaNova"||op==="categoriaEditar"){exigir(texto(r.nome),"Informe o nome.");var c=achar(estado.categorias,r.id);if(op==="categoriaNova"){if(r.grupoNovo){estado.grupos.push({id:id("grp"),nome:texto(r.nome),hex:corValida(r.hex)});}else estado.categorias.push({id:id("cat"),nome:texto(r.nome),hex:corValida(r.hex),grupo:achar(estado.grupos,r.grupo)?r.grupo:null,pai:null});}else{exigir(c,"Selecione categoria.");c.nome=texto(r.nome);if(!c.pai)c.grupo=achar(estado.grupos,r.grupo)?r.grupo:null;if(r.hex)c.hex=corValida(r.hex);}}
+        else if(op==="categoriaNova"||op==="categoriaEditar"){
+          exigir(texto(r.nome),"Informe o nome.");var c=achar(estado.categorias,r.id);
+          if(op==="categoriaNova"&&r.grupoNovo){estado.grupos.push({id:id("grp"),nome:texto(r.nome),hex:corValida(r.hex),titulo:"",descricao:"",pergunta:""});}
+          else{
+            if(op==="categoriaEditar") exigir(c,"Selecione categoria.");
+            var paiId=r.pai===undefined?(c&&c.pai||null):r.pai||null;
+            var pai=paiId?achar(estado.categorias,paiId):null;
+            if(paiId){exigir(pai&&!pai.pai&&(!c||pai.id!==c.id),"Selecione uma categoria principal válida.");if(c&&!c.pai)exigir(!estado.categorias.some(function(x){return x.pai===c.id;}),"Mova as subcategorias antes de transformar esta categoria em subcategoria.");}
+            var grupo=achar(estado.grupos,r.grupo)?r.grupo:null;
+            if(op==="categoriaNova") estado.categorias.push({id:id("cat"),nome:texto(r.nome),hex:corValida(r.hex),grupo:pai?null:grupo,pai:pai?pai.id:null});
+            else {c.nome=texto(r.nome);c.pai=pai?pai.id:null;c.grupo=pai?null:grupo;if(r.hex)c.hex=corValida(r.hex);}
+          }
+        }
         else if(op==="statusSalvar"){exigir(texto(r.nome)&&modoValido(r.modo),"Confira nome e modo.");var st=achar(estado.status,r.id);if(!st){st={id:id("st")};estado.status.push(st);}st.nome=texto(r.nome);st.modo=r.modo;st.hex=corValida(r.hex);if(r.aplicar){lote().forEach(function(x){x.status=st.id;});}}
         else if(op==="arquivarCategoria"){var c=achar(estado.categorias,r.id);exigir(c,"Selecione categoria.");c.arquivada=!c.arquivada;}
         else if(op==="reclassificar"){var c=achar(estado.categorias,r.id), destino=achar(estado.categorias,r.destino);exigir(c&&destino&&c!==destino&&!destino.arquivada,"Selecione categorias distintas.");estado.meses.forEach(function(x){x.itens.forEach(function(y){if(y.cat===c.id)y.cat=destino.id;});});(estado.vida||[]).forEach(function(y){if(y.cat===c.id)y.cat=destino.id;});}
@@ -8225,6 +8237,7 @@ var SEED_DADOS = "";
         return true;
       }
       if(dv){
+        if(rota==="HISTORICO_DIVIDA") dvAbertas[dv.id]=true;
         abrirDividas(dv.id);a=$("novaDivida");
         if(rota==="B34"||rota==="S20") pagarDivida(a,dv);
         else if(rota==="B32") aumentarDivida(a,dv);
@@ -8246,8 +8259,12 @@ var SEED_DADOS = "";
       }
       return false;
     },
+    fecharGerenciamento:function(){
+      fecharPop(); ["desafioForm","desafios","tetos","conferir","painel","vida"].forEach(function(x){var e=$(x);if(!e)return;var b=Array.prototype.find.call(e.querySelectorAll("button"),function(bt){return bt.textContent.trim()==="Fechar";});if(b)b.click();});
+      ["ajustes","caixas","dividas","atalhos"].forEach(function(x){var e=$(x);if(e && !e.classList.contains("oculto"))fecharTela(x);});
+    },
     abrir:function(modulo,identificador){
-      fecharPop(); ["ajustes","caixas","dividas","atalhos"].forEach(function(x){var e=$(x);if(e && !e.classList.contains("oculto"))fecharTela(x);});
+      this.fecharGerenciamento();
       if(modulo==="sonhos"||modulo==="investimentos") abrirCaixas(identificador,modulo);
       else if(modulo==="dividas") abrirDividas(identificador);
       else if(modulo==="editarItem" && mes().itens[identificador]){var it=mes().itens[identificador];focar(it,"nome");rolarAte(it);}
