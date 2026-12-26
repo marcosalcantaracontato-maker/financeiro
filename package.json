@@ -4,7 +4,9 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "node teste/rodar.mjs"
+    "test": "node teste/rodar.mjs",
+    "start": "node servidor.cjs --abrir",
+    "test:lastro": "node teste/lastro-integracao.mjs"
   },
   "keywords": [],
   "author": "",

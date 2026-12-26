@@ -9,3 +9,7 @@ whatsapp/estado.json
 whatsapp/qr.*
 whatsapp/robo-saida.log
 .superpowers/
+
+.env.homologacao
+whatsapp/homologacao.local/
+whatsapp/sessao-pre-LASTRO-*/

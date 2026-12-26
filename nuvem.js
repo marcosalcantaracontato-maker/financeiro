@@ -5,6 +5,11 @@
 (function(){
   "use strict";
   var SB = "https://jlxbeatbnqpildyrpawf.supabase.co", CHAVE_PUB = "sb_publishable_VqNy1Cj8N3HXom6e_ANyVw_a_Btj7mb", DOMINIO = "financeiro.local";
+  var config = window.LASTRO_CONFIG;
+  if(config && config.ambiente === "homologacao"){
+    if(!config.url || !config.chavePublica || !/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(config.url) || config.url === SB) throw new Error("Configure um projeto Supabase exclusivo de homologação.");
+    SB = config.url; CHAVE_PUB = config.chavePublica;
+  }
   var K_SESSAO = "financeiro-sessao", K_SYNC = "financeiro-sync";
   var app = window.orcamentoApp;
   if(!app) return;
@@ -40,7 +45,7 @@
     }).then(function(r){
       if(r.status === 401 && !jaRenovou) return renovar().then(function(){ return api(caminho, opc, true); });
       if(!r.ok) return r.text().then(function(t){ throw new Error(r.status + " " + t); });
-      return r.status === 204 ? null : r.json();
+      return r.status === 204 ? null : r.text().then(function(t){ return t ? JSON.parse(t) : null; });
     });
   }
   function sair(expirou){
@@ -174,7 +179,7 @@
   }
 
   /* para whatsapp.js (lista "A conferir" e situação do robô) */
-  window.nuvem = {api:api, logado:function(){ return !!sessao; }, aoEntrar:null, agendar:agendar};
+  window.nuvem = {api:api, logado:function(){ return !!sessao; }, aoEntrar:null, agendar:agendar, sincronizar:sincronizar, sair:sair};
   if(sessao) sincronizar(); else telaLogin();
   if("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js");
 })();

@@ -23,7 +23,7 @@ export function docBase(extra = {}){
 /* servidor próprio com a raiz do projeto, numa porta livre */
 export async function servir(){
   const srv = http.createServer(async (req, res) => {
-    const u = decodeURIComponent(new URL(req.url, "http://x").pathname), f = path.join(RAIZ, u === "/" ? "index.html" : u);
+    const u = decodeURIComponent(new URL(req.url, "http://x").pathname), f = path.join(RAIZ, u === "/" ? "motor.html" : u);
     if(!f.startsWith(RAIZ) || !existsSync(f)){ res.writeHead(404); return res.end(); }
     res.writeHead(200, { "Content-Type": TIPOS[path.extname(f)] || "application/octet-stream", "Cache-Control": "no-store" });
     res.end(await readFile(f));
