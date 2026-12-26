@@ -17,9 +17,8 @@ body.dark{background:#151a16;color:#ebe5d5}
 #manager header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 16px;border-bottom:1px solid #a69d82}
 #engine{width:100%;height:100%;flex:1;border:0;background:#eee7d7}
 #managerBody{display:flex;flex:1;min-height:0;overflow:hidden}
-#managerArt{width:29%;flex-shrink:0;background-size:cover;background-position:center}
 .dark #engine{background:#20271e}
-@media(max-width:700px){#managerBody{flex-direction:column}#managerArt{width:100%;height:105px;background-position:center 32%}#engine{min-height:0}}
+
 #manager[hidden]{display:block!important;visibility:hidden;pointer-events:none;inset:auto;left:-10000px;top:0;width:1000px;height:900px}
 .live-list{display:grid;gap:4px;max-height:280px;overflow:auto;min-width:0}
 .live-row{display:flex;gap:14px;justify-content:space-between;text-align:left;background:transparent;border:0;border-bottom:1px solid #a69d8288;color:inherit;padding:12px 2px;font:inherit}
@@ -135,3 +134,13 @@ body.dark{background:#151a16;color:#ebe5d5}
 #stage .record-row .live-row{min-width:0;border-bottom:0;gap:6px}
 #stage .record-row .live-row>span:first-child{min-width:0;overflow-wrap:anywhere}
 #stage .record-row>.module-action{font-size:max(13px,var(--reading-min));background:var(--reading-field);color:var(--reading-ink);border-color:var(--reading-line);white-space:nowrap;align-self:center}
+/* Detailed mode shares the same full-width canvas and theme as the central. */
+#manager header{padding:10px clamp(12px,3vw,32px);background:inherit;min-height:58px}
+.manager-brand{display:flex;align-items:baseline;gap:20px;min-width:0}
+.manager-brand span{font-size:13px;font-weight:750;letter-spacing:.12em;white-space:nowrap}
+.manager-brand strong{font-family:Georgia,serif;font-size:clamp(16px,2vw,24px);font-weight:normal;overflow-wrap:anywhere}
+.manager-actions{display:flex;align-items:center;gap:8px;flex-shrink:0}
+#manager header button{border-color:#a69d82;border-radius:6px;font-weight:600}
+#managerBody{display:block;position:relative}
+#engine{display:block;width:100%;height:100%;background:inherit}
+@media(max-width:700px){#manager header{padding:8px;gap:6px;flex-wrap:wrap}.manager-brand{flex:1 1 100%;gap:10px}.manager-actions{width:100%;justify-content:flex-end}.manager-actions button{min-height:40px;flex:1}}

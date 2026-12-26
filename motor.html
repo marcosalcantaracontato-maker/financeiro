@@ -1062,6 +1062,7 @@
     .info .barra i,.toast,.bloco .seta,.prog i{transition:none!important}
   }
 </style>
+<link rel="stylesheet" href="gestao-lastro.css">
 </head>
 <body>
 
@@ -1682,7 +1683,8 @@
     var larg = pop.offsetWidth;
     var esq = Math.min(r.left + window.scrollX, window.scrollX + document.documentElement.clientWidth - larg - 8);
     var menu = document.getElementById("menu");
-    var hb = menu ? Math.max(0, menu.getBoundingClientRect().bottom) : 0;   /* base do cabeçalho na tela */
+    var telaLastro = document.documentElement.classList.contains("lastro-management") && document.querySelector(".cheio:not(.oculto) .cheio-topo");
+    var hb = telaLastro ? Math.max(0,telaLastro.getBoundingClientRect().bottom) : menu ? Math.max(0, menu.getBoundingClientRect().bottom) : 0;   /* base do cabeçalho na tela */
     pop.style.maxHeight = "";
     var h = pop.offsetHeight, folga = 6, borda = 8;
     var inicioAbaixo = Math.max(r.bottom, hb) + folga;
@@ -8260,7 +8262,7 @@ var SEED_DADOS = "";
       return false;
     },
     fecharGerenciamento:function(){
-      fecharPop(); ["desafioForm","desafios","tetos","conferir","painel","vida"].forEach(function(x){var e=$(x);if(!e)return;var b=Array.prototype.find.call(e.querySelectorAll("button"),function(bt){return bt.textContent.trim()==="Fechar";});if(b)b.click();});
+      fecharPop(); ["desafioForm","desafios","tetos","conferir","painel","vida","reclass","comparativo","vencimentos","buscaGeral"].forEach(function(x){var e=$(x);if(!e)return;var b=Array.prototype.find.call(e.querySelectorAll("button"),function(bt){return bt.textContent.trim()==="Fechar";});if(b)b.click();});
       ["ajustes","caixas","dividas","atalhos"].forEach(function(x){var e=$(x);if(e && !e.classList.contains("oculto"))fecharTela(x);});
     },
     abrir:function(modulo,identificador){

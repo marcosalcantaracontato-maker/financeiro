@@ -23,9 +23,8 @@
     <div id="message" role="alert" hidden></div>
   </main>
   <section id="manager" hidden aria-label="Gerenciamento detalhado">
-    <header><strong id="managerTitle">Gerenciamento</strong><button id="closeManager">Voltar à interface</button></header>
+    <header><div class="manager-brand"><span>△ LASTRO</span><strong id="managerTitle">Gestão financeira</strong></div><div class="manager-actions"><button id="managerTheme" aria-label="Alternar tema da gestão">Escuro</button><button id="closeManager">Voltar à central</button></div></header>
     <div id="managerBody">
-      <div id="managerArt" aria-hidden="true"></div>
       <iframe id="engine" src="motor.html" title="Gerenciador financeiro" allow="clipboard-write"></iframe>
     </div>
   </section>

@@ -140,7 +140,21 @@
     }
   }
   function settings(){document.body.classList.toggle('dark',dark);$('theme').textContent=dark?'Claro':'Escuro';$('management').disabled=!logged();$('session').textContent=logged()?'Sessão ativa':authenticated()?'Sincronizando…':ready?'Acesso à conta':'Carregando…';}
-  function themeEngine(){if(!ready)return;const root=engine.contentDocument.documentElement;root.classList.toggle('lastro-dark',dark);if(!engine.contentDocument.getElementById('lastro-native-theme')){const css=node('style');css.id='lastro-native-theme';css.textContent='.lastro-dark{color-scheme:dark;--papel:#20271e!important;--papel2:#2a3327!important;--tinta:#ede5d5!important;--tinta2:#c5c6ae!important;--fio:#53604b!important;--fio-ctl:#8a9679!important;--gera:#a9b88b!important;--drena:#db947e!important}';engine.contentDocument.head.append(css);}}
+  // Each detailed workspace uses the matching illustration of the immersive screen.
+  const managementScenes={ajustes:'A19',caixas:'S07',dividas:'S17',atalhos:'S36',reclass:'A20',vencimentos:'S28',vida:'S22',buscaGeral:'S31',comparativo:'S26',painel:'S25',tetos:'S29',desafios:'S22',conferir:'S33'};
+  const managementTargets={btnMeses:'A03',btnNovoMes:'S06',btnEntradas:'A05',fAgrupar:'S02',fSelecionar:'A11',fTodosMeses:'S31',fVenc:'S28',fAjustes:'A19',fTetos:'S29',fDesafios:'S22',btnVida:'S22',sonhos:'S07',investimentos:'S13',dividas:'S17',fPainel:'S25',fComparar:'S26',whats:'S33',btnAtalhos:'S36',editarItem:'S04',fSobra:'S05',pendTopo:'A07',fFiltros:'S31',arqSalvar:'S36',arqApp:'S36',arqCsv:'A28',arqImportar:'S37',arqSubstituir:'A26',salvo:'A30',nuvem:'A02',addItem:'S03'};
+  let managementScene='S02';
+  function themeEngine(){
+    if(!ready)return;
+    const root=engine.contentDocument.documentElement;
+    root.classList.add('lastro-management');root.classList.toggle('lastro-dark',dark);
+    const variant=mode();
+    const art=scene=>`url("assets/${variant}-${scene}.jpg")`;
+    root.style.setProperty('--lastro-art',art(managementScene));
+    for(const [panel,scene] of Object.entries(managementScenes))root.style.setProperty(`--art-${panel}`,art(scene));
+    root.style.setProperty('--art-investimentos',art('S13'));
+    $('managerTheme').textContent=dark?'Claro':'Escuro';
+  }
   function replaceMetric(label,value,detail){for(const el of stage.querySelectorAll('.ui-metric')){if(el.children[0]?.textContent.trim().toLowerCase()!==label.toLowerCase())continue;if(el.children[1])el.children[1].textContent=money(value);if(el.children[2])el.children[2].textContent=detail||'';}}
   function leafReplace(match,value){for(const el of stage.querySelectorAll('div,span'))if(!el.children.length&&match.test(el.textContent.trim()))el.textContent=value;}
   function list(rows, renderRow, selector='.ui-row'){let old=[...stage.querySelectorAll(selector)];if(!old.length&&selector==='.ui-row')old=[...stage.querySelectorAll('.ui-meta')];if(!old.length)return;const list=node('div',undefined,'live-list');old[0].before(list);old.forEach(x=>x.remove());fillList(list,rows,renderRow);}
@@ -317,8 +331,7 @@
   }
   function go(dest,back=false){if(!ready)return;if(!logged()&&!authScreens.has(dest)){code='A01';render();return;}if(!live.has(dest)&&!fluxos.routes.has(dest)){manage(dest);return;}if(selected)fluxos.selectItem(selected);if(selectedObject)fluxos.selectObject(selectedObject);if(dest==='S04'&&!selected){dest='A09';}if(dest!==code&&!back)history.push(code);code=dest;render();window.scrollTo(0,0);}
   function manage(dest, id, targetOverride, label){if(!logged())return go('A01');let target=targetOverride??native[dest]??'';if(targetOverride===undefined&&target==='sonhos'&&(code==='S13'||code==='S15'))target='investimentos';if(target==='editarItem'&&selected)id=selected.indice;if(id===undefined&&['S09','S15','S19'].includes(code))id=selectedObject;
-    const r=designs[mode()+'-'+dest]||screen();
-    $('managerArt').style.backgroundImage='url("assets/'+mode()+'-'+(r.kind==='state'?r.artCode:r.code)+'.jpg")';
+    managementScene=(target===""?"S02":managementTargets[target])||(dest==='HISTORICO_DIVIDA'?'S19':designs[mode()+'-'+dest]?.artCode||designs[mode()+'-'+dest]?.code||'S02');
     $('managerTitle').textContent=label||title(dest);$('manager').hidden=false;themeEngine();requestAnimationFrame(()=>{try{motor().fecharGerenciamento?.();if(targetOverride!==undefined||id===undefined||!motor().abrirRota(dest,id))motor().abrir(target,id);}catch(e){message(e.message);}});}
   function closeManager(){motor()?.fecharGerenciamento?.();$('manager').hidden=true;render();}
   function number(label, optional=false){const raw=field(label)?.value?.trim()||'';if(!raw)return optional?0:NaN;const normalized=raw.replace(/R\$|\s/g,'').replace(/\.(?=\d{3}(?:[.,]|$))/g,'').replace(',','.');return Number(normalized);}
@@ -390,6 +403,7 @@
   function context(){if(!logged())return;const prior=stage.querySelector('[data-context-panel]');if(prior){prior.remove();scale();return;}const options=extras[code]||[];const box=node('div',undefined,'live-detail');box.dataset.contextPanel='true';box.append(node('strong','Ações do módulo'));const close=node('button','Fechar');close.onclick=()=>{box.remove();scale();};box.append(close);for(const dest of options.filter(x=>!/^A0[12]$/.test(x))){const b=node('button',title(dest));b.onclick=()=>go(dest);box.append(b);}const x=node('button','Gerenciar dados deste módulo');x.onclick=()=>manage(code);box.append(x);stage.firstElementChild.append(box);scale();}
   stage.addEventListener('click',event=>{const el=event.target.closest('[data-route]');if(el){event.preventDefault();action(el);}});
   function appearance(change){const values=Object.fromEntries([...stage.querySelectorAll('[data-field]')].filter(e=>e.type!=='file').map(e=>[e.dataset.field,e.value]));change();render();for(const [k,v] of Object.entries(values))set(k,v);}
+  $('managerTheme').onclick=()=>appearance(()=>{dark=!dark;localStorage.setItem('lastro-theme',dark?'dark':'light');});
   $('theme').onclick=()=>appearance(()=>{dark=!dark;localStorage.setItem('lastro-theme',dark?'dark':'light');});
   $('home').onclick=()=>go('S01');$('back').onclick=()=>go(history.pop()||'S01',true);
   $('management').onclick=()=>manage(code);$('closeManager').onclick=closeManager;

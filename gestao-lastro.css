@@ -1,0 +1,129 @@
+/* LASTRO: gestão detalhada. O motor conserva os mesmos elementos e eventos. */
+:root.lastro-management {
+  color-scheme:light;
+  --papel:#eee7d7; --papel2:#f8f3e8; --tinta:#262b22; --tinta2:#555b4d;
+  --fio:#c8bfa9; --fio-ctl:#827b65; --gera:#386447; --drena:#923e32; --prende:#795018;
+  --lastro-accent:#495a39; --lastro-on-accent:#fffaf0; --lastro-gold:#a38345;
+  --lastro-surface:rgba(248,243,232,.96); --lastro-veil:rgba(238,231,215,.90);
+  --lastro-solid:#eee7d7; --lastro-shadow:0 12px 32px #332a1917;
+  --lastro-focus:#765a27; --lastro-display:Georgia,'Times New Roman',serif;
+  --t-corpo:16px; --t-rot:12px; --t-juiz:clamp(32px,5vw,56px); --btn-sec:38px; --btn-pri:44px;
+}
+:root.lastro-management.lastro-dark {
+  color-scheme:dark;
+  --papel:#20271e; --papel2:#293329; --tinta:#f0e8d5; --tinta2:#c2c5af;
+  --fio:#505b47; --fio-ctl:#879476; --gera:#a9c69a; --drena:#f0aa96; --prende:#e2bd76;
+  --lastro-accent:#d9bd7b; --lastro-on-accent:#252b20; --lastro-gold:#d6b878;
+  --lastro-surface:rgba(37,46,36,.96); --lastro-veil:rgba(28,36,28,.91);
+  --lastro-solid:#20271e; --lastro-shadow:0 12px 32px #0004; --lastro-focus:#e5c77e;
+}
+.lastro-management body {background:var(--papel);color:var(--tinta);font-family:var(--sans)}
+.lastro-management :focus-visible {outline:2px solid var(--lastro-focus);outline-offset:3px}
+.lastro-management :is(.tecla,.btn,.seletor,.aplicar) {font-family:var(--sans);text-transform:none;letter-spacing:0;font-size:13px;font-weight:600;border-radius:6px;border:1px solid var(--fio-ctl);min-height:var(--btn-sec);height:auto;padding-block:7px;box-shadow:0 2px 0 var(--fio);white-space:normal;line-height:1.2;text-align:center}
+.lastro-management :is(.tecla,.btn,.seletor,.aplicar):hover {border-color:var(--lastro-gold);background:var(--lastro-surface)}
+.lastro-management :is(.tecla,.btn).pri,.lastro-management .btn.forte {background:var(--lastro-accent);color:var(--lastro-on-accent);border-color:var(--lastro-accent);box-shadow:0 2px 0 var(--lastro-gold)}
+.lastro-management :is(.tecla,.btn).pri:hover {filter:brightness(1.08)}
+.lastro-management :is(.campo,input:not([type=checkbox],[type=radio],[type=color],[type=file]),textarea,select) {accent-color:var(--lastro-accent)}
+.lastro-management :is(input,textarea,select) {color:var(--tinta)}
+.lastro-management :is(input,textarea,select)::placeholder {color:var(--tinta2);opacity:1}
+.lastro-management :is(select,option) {background-color:var(--papel2);color:var(--tinta)}
+.lastro-management :is(.pop,.grupoBt,.visao.seg) {border-radius:8px;box-shadow:var(--lastro-shadow)}
+.lastro-management .pop {background:var(--papel2);border-color:var(--fio-ctl);max-width:calc(100vw - 12px);min-width:min(280px,calc(100vw - 12px))}
+.lastro-management .pop .it:hover,.lastro-management .pop .it:focus-visible {background:var(--papel);box-shadow:inset 3px 0 var(--lastro-gold)}
+.lastro-management .pop .rodape {background:var(--papel2)}
+.lastro-management .fita {background:var(--papel2);border-color:var(--fio)}
+.lastro-management .topo {background-image:linear-gradient(90deg,var(--lastro-surface) 0%,var(--lastro-veil) 48%,transparent 100%),var(--lastro-art);background-size:cover;background-position:center,center 45%;border-bottom:1px solid var(--lastro-gold)}
+.lastro-management :is(.topo-in,.fita-in,.wrap,.painel) {max-width:1120px}
+.lastro-management .nomeMes {font-family:var(--lastro-display);font-weight:normal}
+.lastro-management .juiz .saldo {font-family:var(--lastro-display);font-weight:normal}
+.lastro-management .info {background:var(--papel)}
+.lastro-management .regua {border:1px solid var(--fio);border-radius:10px;background:var(--lastro-surface);overflow:hidden;margin:8px 0;box-shadow:var(--lastro-shadow)}
+.lastro-management .regua .cel {padding:12px 10px}
+.lastro-management .info .barra,.lastro-management .prog {border-radius:10px;overflow:hidden}
+.lastro-management .ferramentas {gap:8px}
+.lastro-management .filtroMes {padding:14px 0}
+.lastro-management .filtroMes input,.lastro-management .filtroMes select {border:1px solid var(--fio);border-radius:6px;background:var(--papel2);padding:8px 10px}
+.lastro-management table {font-variant-numeric:tabular-nums}
+.lastro-management :is(td,th) {border-color:var(--fio)}
+.lastro-management .cheio {--scene:var(--lastro-art);background:var(--papel);border-top:0}
+.lastro-management #ajustes {--scene:var(--art-ajustes)}
+.lastro-management #caixas {--scene:var(--art-caixas)}
+.lastro-management #caixas:has([data-v=investimentos][aria-pressed=true]) {--scene:var(--art-investimentos)}
+.lastro-management #dividas {--scene:var(--art-dividas)}
+.lastro-management #atalhos {--scene:var(--art-atalhos)}
+.lastro-management #reclass {--scene:var(--art-reclass)}
+.lastro-management #vencimentos {--scene:var(--art-vencimentos)}
+.lastro-management #vida {--scene:var(--art-vida)}
+.lastro-management #buscaGeral {--scene:var(--art-buscaGeral)}
+.lastro-management #comparativo {--scene:var(--art-comparativo)}
+/* A mesma arte do contexto aparece na superfície de trabalho e na faixa funcional. */
+.lastro-management .cheio {background-image:linear-gradient(180deg,var(--lastro-veil),var(--lastro-solid) 440px),var(--scene);background-size:100% 100%,100% auto;background-repeat:no-repeat;background-position:top center}
+.lastro-management .cheio-topo {background:linear-gradient(90deg,var(--lastro-surface) 15%,var(--lastro-veil) 65%,transparent),var(--scene) center 42%/cover;border-bottom:1px solid var(--lastro-gold);padding:16px clamp(14px,4vw,44px);gap:10px;flex-wrap:wrap;box-shadow:0 3px 12px #0001}
+.lastro-management .cheio-topo h2 {font:normal clamp(24px,3vw,42px)/1.12 var(--lastro-display);text-shadow:0 1px var(--papel);min-width:0;flex:1 1 160px}
+.lastro-management .cheio-topo>.tecla {min-width:0;max-width:100%;flex-shrink:0;background:var(--papel2)}
+.lastro-management .cheio-topo>.pri {background:var(--lastro-accent)}
+.lastro-management .cheio>.painel {padding:clamp(16px,3vw,38px);margin:0 auto 24px}
+.lastro-management .painel h2 {font-family:var(--lastro-display);font-weight:normal;color:var(--tinta)}
+.lastro-management :is(.cxBloco,#listaDividas>.dvCard,.tCx) {background:var(--lastro-surface);border:1px solid var(--fio);border-left:5px solid var(--c,var(--lastro-gold));border-radius:10px;box-shadow:var(--lastro-shadow);padding:16px;margin-bottom:14px}
+.lastro-management .cxResumo {padding:20px 0;border-bottom:1px solid var(--lastro-gold);margin-top:0}
+.lastro-management .cxResumo strong,.lastro-management .cxResumo .num-rola {font-family:var(--lastro-display);font-weight:normal}
+.lastro-management :is(.cxSec,.tSec) {margin-top:24px;font-family:var(--sans);color:var(--tinta2);border-color:var(--lastro-gold)}
+.lastro-management #ajustes .painel>section {background:var(--lastro-surface);border:1px solid var(--fio);border-radius:10px;box-shadow:var(--lastro-shadow);padding:clamp(12px,2vw,24px);margin-bottom:16px}
+.lastro-management #listaCats .blocoG {border:1px solid var(--fio);border-radius:8px;padding:8px;margin:12px 0;background:var(--papel2)}
+.lastro-management #listaCats .grupoAj {border-bottom:1px solid var(--lastro-gold)}
+.lastro-management #listaCats .catAj {border-bottom-color:var(--fio)}
+.lastro-management #vida .indicV {border-radius:10px;overflow:hidden;box-shadow:var(--lastro-shadow);border-color:var(--fio)}
+.lastro-management #vida .tileV {background:var(--lastro-surface);border-color:var(--fio)}
+.lastro-management #vida .tileV[aria-pressed=true] {box-shadow:inset 0 3px var(--lastro-gold)}
+.lastro-management #vida .arvoreV {background:var(--lastro-surface);border:1px solid var(--fio);border-radius:10px;padding:12px}
+.lastro-management #comparativo table {background:var(--lastro-surface);border:1px solid var(--fio)}
+.lastro-management #vencimentos .listaVenc {padding:0 12px;border:1px solid var(--fio);border-radius:8px;background:var(--lastro-surface)}
+.lastro-management #painel {background:linear-gradient(180deg,var(--lastro-veil),var(--lastro-solid) 480px),var(--art-painel) center top/cover!important}
+.lastro-management #painel .pnLinha {border-radius:6px;background:var(--lastro-surface)!important}
+.lastro-management :is(#tetos,#desafios,#desafioForm,#conferir) {background:linear-gradient(var(--lastro-veil),var(--lastro-veil)),var(--scene,var(--lastro-art)) center/cover!important}
+.lastro-management #tetos {--scene:var(--art-tetos)}
+.lastro-management :is(#desafios,#desafioForm) {--scene:var(--art-desafios)}
+.lastro-management #conferir {--scene:var(--art-conferir)}
+.lastro-management :is(#tetos,#desafios,#desafioForm,#conferir)>div {border:1px solid var(--fio)!important;border-radius:12px;box-shadow:var(--lastro-shadow);max-width:100%!important;background:var(--lastro-surface)!important}
+.lastro-management :is(#tetos,#desafios,#desafioForm,#conferir) h2,.lastro-management #painel h2 {font-family:var(--lastro-display)!important;font-weight:normal;font-size:clamp(24px,3vw,34px)!important}
+@media(max-width:700px) {
+  :root.lastro-management {--btn-sec:42px;--btn-pri:46px;--alvo:42px;--linha:44px}
+  .lastro-management .cheio-topo {padding:10px 12px;gap:6px;background-position:center,center 35%}
+  .lastro-management .cheio-topo h2 {flex-basis:100%;font-size:26px}
+  .lastro-management .cheio-topo .visao.seg {max-width:100%;margin:0;flex:1 1 100%;display:flex}
+  .lastro-management .cheio-topo .visao.seg button {flex:1;min-width:0}
+  .lastro-management .cheio>.painel {padding:12px}
+  .lastro-management .cxResumo {padding:12px 0}
+  .lastro-management :is(.cxBloco,#listaDividas>.dvCard,.tCx) {padding:12px}
+  .lastro-management #listaCats .blocoG {padding:5px}
+  .lastro-management #listaCats .catsG .catAj {padding-left:10px}
+  .lastro-management #listaCats .catsG .catAj.subAj {padding-left:18px}
+  .lastro-management #listaCats .selGrupo {max-width:100%;width:auto;flex:1 1 120px}
+  .lastro-management .igual>.tecla {white-space:normal;overflow-wrap:anywhere}
+  .lastro-management :is(#tetos,#desafios,#desafioForm,#conferir) {padding:8px!important}
+  .lastro-management .regua .cel {padding:8px}
+}
+@media(prefers-reduced-motion:reduce){.lastro-management *{animation-duration:0.01ms!important;transition-duration:0.01ms!important}}
+/* Full-screen workspaces reclaim the space from the budgeting toolbar. Menus
+   and popovers retain their original stacking and anchors. */
+.lastro-management .cheio {inset:0;z-index:85;background-image:linear-gradient(180deg,var(--lastro-veil),var(--lastro-solid) 520px),var(--scene)}
+.lastro-management .cheio-topo {min-height:108px;background-image:linear-gradient(90deg,var(--lastro-surface) 8%,var(--lastro-veil) 48%,color-mix(in srgb,var(--lastro-solid) 24%,transparent) 100%),var(--scene);background-position:center,center 40%}
+.lastro-management .cheio-topo h2 {text-shadow:none}
+.lastro-management .cheio-topo .visao.seg {background:var(--papel2)}
+.lastro-management #dividas .cxResumo {max-width:100%;background:linear-gradient(90deg,var(--lastro-surface) 0%,transparent 88%);padding-inline:16px;border-radius:8px 8px 0 0}
+.lastro-management #painel>div>div:first-child {padding:16px;border-bottom:1px solid var(--lastro-gold);background:linear-gradient(90deg,var(--lastro-surface),transparent),var(--art-painel) center/cover;border-radius:10px}
+.lastro-management #painel>div>[data-corpo] {background:var(--lastro-surface);border:1px solid var(--fio);border-radius:10px;padding:clamp(8px,2vw,22px)}
+.lastro-management :is(#tetos,#desafios,#desafioForm,#conferir)>div>div:first-child {background:linear-gradient(90deg,var(--lastro-surface),transparent),var(--scene) center/cover;border-bottom:1px solid var(--lastro-gold);padding:14px;border-radius:8px 8px 0 0}
+@media(max-width:700px){.lastro-management .cheio-topo{min-height:80px}.lastro-management #painel>div>div:first-child{padding:10px}.lastro-management #dividas .cxResumo{padding-inline:8px}}
+@media(max-width:480px){.lastro-management .cx .acoes.igual{grid-template-columns:repeat(2,minmax(0,1fr))}.lastro-management .cx .acoes.igual>.tecla{overflow-wrap:normal;word-break:normal}.lastro-management .cheio-topo .tecla{min-height:44px}}
+/* Context travels into editing menus, including when switching sections within
+   the detailed workspace through the native tabs. */
+.lastro-management body{--pop-scene:var(--lastro-art)}
+.lastro-management body:has(#dividas:not(.oculto)){--pop-scene:var(--art-dividas)}
+.lastro-management body:has(#caixas:not(.oculto)){--pop-scene:var(--art-caixas)}
+.lastro-management body:has(#caixas:not(.oculto) [data-v=investimentos][aria-pressed=true]){--pop-scene:var(--art-investimentos)}
+.lastro-management body:has(#ajustes:not(.oculto)){--pop-scene:var(--art-ajustes)}
+.lastro-management body:has(#vida:not(.oculto)){--pop-scene:var(--art-vida)}
+.lastro-management body:has(#reclass:not(.oculto)){--pop-scene:var(--art-reclass)}
+.lastro-management .pop{background-image:linear-gradient(180deg,var(--lastro-surface),var(--papel2) 160px),var(--pop-scene);background-size:100% 100%,100% auto;background-position:top center;background-repeat:no-repeat;border-top:3px solid var(--lastro-gold)}
+.lastro-management .pop :is(.cabeca,.linha-cabeca){font-family:var(--sans);font-weight:600;letter-spacing:.015em}
