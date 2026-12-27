@@ -58,6 +58,7 @@
   function periodo(){
     var p = {};
     if(est.tipo === "mes" || est.tipo === "ano"){
+      if(!reais.length)return {rotulo:"Sem meses reais",itens:[],anterior:null,entradas:0,entAnt:null};
       var i = reais.indexOf(est.mes); if(i < 0){ i = reais.length - 1; est.mes = reais[i]; }
       if(est.tipo === "mes"){
         var m = est.mes, ant = reais[i - 1] || null;
@@ -301,7 +302,7 @@
       } else cartoes.push(cartao("Ritmo", "—", h("span", {style:"color:var(--tinta2)", textContent: corte ? "aparece com os lançamentos com data" : "só no mês corrente"})));
     } else if(est.tipo === "dia" && p.mediaDia != null){
       cartoes.push(cartao("Média por dia", brl0(p.mediaDia), h("span", {style:"color:var(--tinta2)", textContent:"últimos 30 dias com gasto"})));
-    } else if(est.tipo === "ano"){
+    } else if(est.tipo === "ano"&&p.serie){
       cartoes.push(cartao("Média por mês", brl0(gasto / Math.max(1, p.serie.atual.length)), h("span", {style:"color:var(--tinta2)", textContent:p.serie.atual.length + " meses"})));
     }
     corpo.append(h("div", {style:"display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px"}, cartoes));
@@ -347,6 +348,22 @@
     "@media (max-width:600px){.pnLinha{grid-template-columns:1fr auto}.pnLinha .pnBar{grid-column:1/-1;order:3}}"}));
   var botao = h("button", {className:"tecla", id:"fPainel", type:"button", textContent:"Painel", title:"Acompanhamento: dia, semana, mês e 12 meses, por grupo, categoria e subcategoria"});
   botao.addEventListener("click", abrir);
+  // A central e o painel tradicional usam exatamente a mesma definição de período e gasto.
+  window.lastroPainel={
+    resumo:function(tipo){
+      var anterior={doc:doc,reais:reais,est:est};
+      try{
+        doc=app.dados();reais=doc.meses.filter(function(m){return m.tipo!=="cenario";});
+        est={tipo:tipo,mes:reais.filter(function(m){return m.id===doc.ativo;})[0]||reais.filter(function(m){return norm(m.nome)===norm(MESES[new Date().getMonth()]);}).pop()||reais[reais.length-1],dia:hoje()};
+        var p=periodo(), totais={};p.itens.forEach(function(it){var id=it.cat||"__sem";totais[id]=(totais[id]||0)+(it.valor||0);});
+        return {rotulo:p.rotulo,gasto:soma(p.itens),entradas:p.entradas,categorias:totais};
+      }finally{doc=anterior.doc;reais=anterior.reais;est=anterior.est;}
+    },
+    abrirCategoria:function(tipo,cid){
+      est.tipo=tipo;est.dia=hoje();abrir();
+      var c=cat(cid);if(c){var top=c.pai?cat(c.pai):c;trilha=top?[top.grupo||null,top.id]:[];desenhar();}
+    }
+  };
   function colocar(){ var f = document.getElementById("ferramentas"); if(f && !botao.parentNode) f.insertBefore(botao, f.firstChild); }
   colocar();
   var antes = app.aoGravar;

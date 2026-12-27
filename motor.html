@@ -8046,16 +8046,17 @@ var SEED_DADOS = "";
     aoGravar: null
   };
   window.lastroMotor = {
+    analisarValor:analisarValor,
     resumo: function(){
       var m=mes(), d=orcamentoApp.dados();
       return {mes:m.nome, ativo:m.id, entrada:m.entrada, saidas:saidasDe(m), pago:somaModo(m,"pago"), saldo:m.entrada-saidasDe(m),
-        itens:m.itens.map(function(x,i){return {indice:i,nome:x.nome,valor:x.valor,cat:x.cat,status:x.status,det:x.det||{},modo:modoDoItem(x)};}),
+        itens:m.itens.map(function(x,i){return {indice:i,nome:x.nome,valor:x.valor,cat:x.cat,status:x.status,det:x.det||{},modo:blocoDe(x)==="fora"?"fora":modoDoItem(x)};}),
         caixas:estado.caixinhas.filter(function(c){return !c.pai;}).map(function(c){var s=saldoCaixa(c);return {id:c.id,nome:c.nome,tipo:tipoCx(c),meta:c.meta,efetivo:s.efetivo,previsto:s.previsto,fim:!!c.fim};}),
-        dividas:estado.dividas.map(function(c){return {id:c.id,nome:c.nome,situacao:DV.situacao(estado,c)};}),
+        dividas:DV.ordenar(estado,estado.dividas).map(function(c){return {id:c.id,nome:c.nome,situacao:DV.situacao(estado,c)};}),
         meses:d.meses.map(function(x){return {id:x.id,nome:x.nome,tipo:x.tipo,saldo:x.entrada-saidasDe(x)};}), categorias:d.categorias,status:d.status,entradas:m.entradas,
         desafios:(d.desafios||[]).map(function(x){return {id:x.id,nome:x.nome,tipo:x.tipo,meta:x.meta,fim:x.fim,situacao:desafiosCalc.situacao(d,x)};}),
         tetos:tetosCalc.situacao(d,m),
-        vencimentos:todosVencimentos().map(function(x){return {nome:x.it.nome,valor:x.it.valor||0,venc:x.venc,dias:x.n,mes:x.m&&x.m.id,indice:x.m?x.m.itens.indexOf(x.it):null};}),
+        vencimentos:todosVencimentos().map(function(x){return {nome:x.it.nome,valor:x.it.valor||0,venc:x.venc,dias:x.n,mes:x.m&&x.m.id,indice:x.m?x.m.itens.indexOf(x.it):null,vida:x.vida?x.it.id:null};}),
         grupos:d.grupos,somenteLeitura:orcamentoApp.somenteLeitura()};
     },
     salvar: function(tipo, r){
@@ -8064,10 +8065,8 @@ var SEED_DADOS = "";
       var valor=Number(r.valor); if(!Number.isFinite(valor)) throw Error("Informe um valor válido.");
       var m=mes(), item;
       if(tipo==="entrada"){
-        if(valor<=0) throw Error("Informe uma entrada positiva.");
         m.entradas.push({nome:nome,valor:valor}); definirEntrada(m);
       } else if(tipo==="lancamento" || tipo==="editar"){
-        if(!valor) throw Error("Informe um valor diferente de zero.");
         if(tipo==="editar") {if(r.mes!==m.id) throw Error("O mês mudou. Abra novamente o lançamento."); item=m.itens[r.indice]; if(!item || JSON.stringify(item)!==r.original) throw Error("O lançamento mudou. Abra novamente.");}
         else item={};
         item.nome=nome; item.valor=valor; item.cat=achar(estado.categorias,r.cat)?r.cat:null; item.status=achar(estado.status,r.status)?r.status:null;
@@ -8086,13 +8085,15 @@ var SEED_DADOS = "";
     selecionarMes:function(mid){var m=achar(estado.meses,mid);if(m)irPara(m);},
     criarMes:function(r){
       if(orcamentoApp.somenteLeitura())throw Error("Orçamento em modo somente leitura.");
-      if(!String(r.nome||"").trim()||!Number.isFinite(r.entrada)||r.entrada<0)throw Error("Confira o nome e a entrada.");
-      novoMes(!!r.copiar);
+      if(!String(r.nome||"").trim()||!Number.isFinite(r.entrada))throw Error("Confira o nome e a entrada.");
+      var recorrentes=r.copiar===true||r.copiar==="recorrentes", copiarTudo=r.copiar==="todos";
+      novoMes(recorrentes||copiarTudo);
       var m=mes();m.nome=r.nome.trim();m.tipo=r.tipo==="cenario"?"cenario":"real";
-      if(r.copiar)m.itens=m.itens.filter(function(x){return !!(x.det&&x.det.freq);});
+      if(recorrentes)m.itens=m.itens.filter(ehRecorrenteDeFato);
       if(!m.itens.length)m.itens.push({nome:"",valor:0,cat:null,status:null});
-      m.entradas=[{nome:"Entrada",valor:r.entrada}];definirEntrada(m);
+      if(!copiarTudo||!r.preservarEntradas)m.entradas=[{nome:"Entrada",valor:r.entrada}];definirEntrada(m);
       if(m.tipo==="cenario")m.sobraAnterior="nao";
+      else if(mesRealAnterior(m))m.sobraAnterior="pendente";
       separarPorTipo();desenharTudo();gravarAgora();
     },
     criarHabito:function(r){
@@ -8110,6 +8111,11 @@ var SEED_DADOS = "";
       if(!orcamentoApp.aplicar(d))throw Error("Não foi possível salvar o teto.");
     },
     simular:function(r){return analise.simular(orcamentoApp.dados(),r);},
+    relatorio:function(tipo){return window.lastroPainel.resumo(tipo);},
+    diasHabito:function(id){
+      var h=achar(estado.desafios||[],id);if(!h||h.tipo!=="marcar")return [];
+      var hoje=desafiosCalc.hojeISO(),dias=[];for(var k=6;k>=0;k--){var data=desafiosCalc.somar(hoje,-k);dias.push({data:data,feito:(h.dias||[]).indexOf(data)>=0,disponivel:data>=h.inicio&&!h.fim});}return dias;
+    },
     documento:function(){return orcamentoApp.dados();},
     opcoesDetalhes:function(){return {natureza:NATUREZAS,prioridade:PRIORIDADES,prazo:PRAZOS,freq:FREQS};},
     caixaInfo:function(cid){var c=caixaDe(cid);if(!c)return null;return {dados:copia(c),saldo:saldoCaixa(c),refs:refsCaixa(cid),subs:subsDe(c).map(function(x){return x.id;})};},
@@ -8164,25 +8170,35 @@ var SEED_DADOS = "";
         else if(op==="categoria"||op==="status"){itemValido();exigir(!r.id||achar(op==="categoria"?estado.categorias:estado.status,r.id),"Opção inexistente.");it[op==="categoria"?"cat":"status"]=r.id||null;}
         else if(op==="vincularCaixa"||op==="vincularDivida"){itemValido();if(op==="vincularCaixa"){caixaValida();exigir(!cx.fim&&!temSubs(cx),"Selecione uma caixinha disponível.");it.cx=cx.id;delete it.dv;}else{dividaValida();it.dv=dv.id;delete it.cx;}}
         else if(op==="excluirItem"){itemValido();m.itens.splice(m.itens.indexOf(it),1);limparVazio();}
-        else if(op==="copiar"||op==="removerOutros"){itemValido();var chaveItem=chave(it.nome), oc=ocorrenciaDe(m,it), indice=m.itens.indexOf(it);exigir(r.ids&&r.ids.length,"Selecione meses.");r.ids.forEach(function(mid){var x=achar(estado.meses,mid);if(!x||x===m)return;var j=acharOcorrencia(x,chaveItem,oc);if(op==="removerOutros"){if(j>=0)x.itens.splice(j,1);if(!x.itens.length)x.itens.push({nome:"",valor:0,cat:null,status:null});}else if(j<0){var novo={nome:it.nome,valor:it.valor,cat:it.cat,status:it.status};if(it.cx)novo.cx=it.cx;if(it.dv)novo.dv=it.dv;var det=detParaCopia(it);if(det)novo.det=det;x.itens.splice(posicaoNoDestino(m,indice,x),0,novo);}});}
+        else if(op==="copiar"||op==="removerOutros"){itemValido();var chaveItem=chave(it.nome), oc=ocorrenciaDe(m,it), indice=m.itens.indexOf(it);exigir(r.ids&&r.ids.length,"Selecione meses.");r.ids.forEach(function(mid){var x=achar(estado.meses,mid);if(!x||x===m)return;var j=acharOcorrencia(x,chaveItem,oc);if(op==="removerOutros"){if(j>=0)x.itens.splice(j,1);if(!x.itens.length)x.itens.push({nome:"",valor:0,cat:null,status:null});}else if(j<0){var novo={nome:it.nome,valor:r.zerar?0:it.valor,cat:it.cat,status:it.status};if(it.cx)novo.cx=it.cx;if(it.dv)novo.dv=it.dv;var det=detParaCopia(it);if(det)novo.det=det;x.itens.splice(posicaoNoDestino(m,indice,x),0,novo);}});}
         else if(op==="loteCategoria"||op==="loteStatus"){exigir(!r.id||achar(op==="loteCategoria"?estado.categorias:estado.status,r.id),"Opção inexistente.");lote().forEach(function(x){x[op==="loteCategoria"?"cat":"status"]=r.id||null;});}
         else if(op==="loteGuardar"){caixaValida();exigir(!cx.fim&&!temSubs(cx),"Selecione uma caixinha disponível.");lote().forEach(function(x){x.cx=cx.id;delete x.dv;x.status=statusPara("conta");});}
         else if(op==="loteExcluir"){lote().forEach(function(x){m.itens.splice(m.itens.indexOf(x),1);});limparVazio();}
-        else if(op==="loteSonhos"){var validos=lote().filter(function(x){return x.valor>0;});exigir(validos.length,"Nenhum lançamento positivo.");validos.forEach(function(x){estado.caixinhas.push(cxLimpa({id:id("cx"),tipo:"sonho",horizonte:"curto",nome:texto(x.nome)||"Sonho",meta:x.valor,inicial:0,hex:PAL_CAT[estado.caixinhas.length%PAL_CAT.length]}));m.itens.splice(m.itens.indexOf(x),1);});limparVazio();}
+        else if(op==="loteSonhos"){
+          var validos=lote().filter(function(x){return x.valor>0;});exigir(validos.length,"Nenhum lançamento positivo.");
+          var mae=r.destino?caixaDe(r.destino):null;if(r.destino){exigir(mae&&!mae.pai&&!mae.fim&&tipoCx(mae)==="sonho","Escolha um sonho principal disponível.");prepararMae(mae);}
+          validos.forEach(function(x,j){var cat=achar(estado.categorias,x.cat);var nova=cxLimpa({id:id("cx"),tipo:"sonho",horizonte:"curto",nome:texto(x.nome)||"Sonho",meta:x.valor,inicial:0,hex:mae?mae.hex:cat?corCat(cat):PAL_CAT[(estado.caixinhas.length+j)%PAL_CAT.length],pai:mae?mae.id:null,grupo:null});if(mae)inserirSub(mae,nova);else estado.caixinhas.push(nova);m.itens.splice(m.itens.indexOf(x),1);});limparVazio();
+        }
         else if(op==="distribuir"){var total=0;exigir(r.alocacoes&&r.alocacoes.length,"Informe uma distribuição.");r.alocacoes.forEach(function(a){var c=caixaDe(a.id);exigir(c&&!c.fim&&!temSubs(c)&&Number.isFinite(a.valor)&&a.valor>0,"Confira os destinos e valores.");total+=a.valor;});exigir(total<=sobraDoMes(m)+0.005,"A distribuição supera a sobra.");r.alocacoes.forEach(function(a){var c=caixaDe(a.id);m.itens.push({nome:"Guardado para "+nomeCompletoCx(c),valor:a.valor,cat:catPadraoCaixa(c),status:statusPara("conta"),cx:c.id});});}
         else if(op==="guardar"||op==="pagar"){positivo();if(op==="guardar"){caixaValida();exigir(!cx.fim&&!temSubs(cx),"Selecione uma caixinha sem subcaixinhas e aberta.");}else dividaValida();mesesRepetidos().forEach(function(x,j){var novo={nome:op==="guardar"?"Guardado para "+nomeCompletoCx(cx):"Pagamento da dívida "+dv.nome,valor:valor,cat:op==="guardar"?catPadraoCaixa(cx):catDivida(),status:statusPara(j===0&&r.situacao==="pago"?"pago":"conta")};novo[op==="guardar"?"cx":"dv"]=op==="guardar"?cx.id:dv.id;x.itens.push(novo);});}
         else if(op==="resgatar"){positivo();caixaValida();exigir(!temSubs(cx),"Escolha uma subcaixinha.");exigir(r.negativo||valor<=saldoCaixa(cx).efetivo+0.005,"Confirme o saldo negativo.");alvo.entradas.push({nome:"Tirado de "+nomeCompletoCx(cx),valor:valor,cx:cx.id});definirEntrada(alvo);}
         else if(op==="transferir"){positivo();caixaValida();reais();var para=caixaDe(r.destino);exigir(para&&para!==cx&&!temSubs(cx)&&!temSubs(para),"Escolha duas caixinhas distintas sem subcaixinhas.");exigir(r.negativo||valor<=saldoCaixa(cx).efetivo+0.005,"Confirme o saldo negativo.");(alvo.transferencias=alvo.transferencias||[]).push({de:cx.id,para:para.id,valor:valor});}
         else if(op==="comprar"){positivo();caixaValida();reais();exigir(achar(estado.categorias,r.id),"Escolha categoria.");var q=sonhosCalc.comprar(estado,cx,{mesId:alvo.id,valor:valor,cat:r.id,data:r.data||hojeISO()});exigir(q.ok,q.erro);}
         else if(op==="reabrir"){caixaValida();var q=sonhosCalc.reabrir(estado,cx);exigir(q.ok,q.erro);}
-        else if(op==="editarCaixa"){caixaValida();exigir(texto(r.nome)&&Number.isFinite(valor)&&valor>=0&&Number.isFinite(r.inicial)&&r.inicial>=0,"Confira os campos.");cx.nome=texto(r.nome);if(!temSubs(cx)){cx.meta=valor;cx.inicial=r.inicial;cx.prazo=r.prazo||"";cx.horizonte=r.horizonte||"";}if(!cx.pai){if(!cx.fim&&["sonho","investimento"].includes(r.tipo))cx.tipo=r.tipo;if(r.hex)cx.hex=corValida(r.hex);}}
+        else if(op==="editarCaixa"){
+          caixaValida();exigir(texto(r.nome)&&Number.isFinite(valor)&&valor>=0&&Number.isFinite(r.inicial)&&r.inicial>=0,"Confira os campos.");
+          var limpo=cxLimpa({id:cx.id,nome:texto(r.nome),hex:r.hex||cx.hex,meta:valor,prazo:r.prazo,inicial:r.inicial,tipo:r.tipo||cx.tipo,horizonte:r.horizonte===undefined?cx.horizonte:r.horizonte});
+          cx.nome=limpo.nome;cx.hex=limpo.hex;
+          if(!cx.pai){cx.tipo=limpo.tipo;cx.horizonte=limpo.tipo==="sonho"?limpo.horizonte:"";if(limpo.tipo!=="sonho")delete cx.fim;subsDe(cx).forEach(function(sb){sb.tipo=cx.tipo;});}
+          if(!temSubs(cx)){cx.meta=limpo.meta;cx.prazo=limpo.prazo;cx.inicial=limpo.inicial;}
+        }
         else if(op==="sub"){caixaValida();exigir(!cx.pai&&!cx.fim&&texto(r.nome)&&Number.isFinite(valor)&&valor>=0&&r.inicial>=0,"Confira os campos.");prepararMae(cx);inserirSub(cx,cxLimpa({id:id("cx"),nome:texto(r.nome),hex:cx.hex,tipo:tipoCx(cx),meta:valor,inicial:r.inicial,pai:cx.id}));}
-        else if(op==="moverCaixa"){caixaValida();exigir(!temSubs(cx),"Caixa com subs não pode ser movida.");var pai=caixaDe(r.destino);if(pai){exigir(pai!==cx&&!pai.pai&&tipoCx(pai)===tipoCx(cx)&&!pai.fim,"Destino inválido.");prepararMae(pai);estado.caixinhas.splice(estado.caixinhas.indexOf(cx),1);cx.pai=pai.id;cx.grupo=null;inserirSub(pai,cx);}else{cx.pai=null;cx.grupo=null;}}
+        else if(op==="moverCaixa"){caixaValida();exigir(!temSubs(cx),"Caixa com subs não pode ser movida.");var pai=caixaDe(r.destino);if(pai){exigir(pai!==cx&&!pai.pai&&pai.id!==cx.pai&&!pai.fim,"Destino inválido.");prepararMae(pai);estado.caixinhas.splice(estado.caixinhas.indexOf(cx),1);cx.pai=pai.id;cx.grupo=null;inserirSub(pai,cx);}else if(cx.pai){var mae=maeDe(cx);cx.pai=null;cx.grupo=grupoDaCx(mae)?mae.grupo:null;estado.caixinhas.splice(estado.caixinhas.indexOf(cx),1);estado.caixinhas.splice(estado.caixinhas.indexOf(mae)+1+subsDe(mae).length,0,cx);}}
         else if(op==="excluirCaixa"){caixaValida();subsDe(cx).forEach(function(x){x.pai=null;x.hex=cx.hex;x.grupo=cx.grupo||null;});estado.meses.forEach(function(x){x.itens.forEach(function(y){if(y.cx===cx.id)y.cx=null;});x.entradas.forEach(function(y){if(y.cx===cx.id)delete y.cx;});x.transferencias=(x.transferencias||[]).filter(function(t){return t.de!==cx.id&&t.para!==cx.id;});});estado.caixinhas.splice(estado.caixinhas.indexOf(cx),1);}
         else if(op==="aumentarDivida"){positivo();dividaValida();reais();dv.aumentos.push({mes:alvo.id,valor:valor});}
         else if(op==="editarDivida"){dividaValida();exigir(Number.isFinite(valor)&&valor>=0,"Informe um valor inicial válido.");exigir(texto(r.nome),"Informe nome.");dv.nome=texto(r.nome);dv.valor=valor;dv.prazo=r.prazo||"";if(r.hex)dv.hex=corValida(r.hex);}
         else if(op==="excluirDivida"){dividaValida();estado.meses.forEach(function(x){x.itens.forEach(function(y){if(y.dv===dv.id)delete y.dv;});});estado.dividas.splice(estado.dividas.indexOf(dv),1);}
-        else if(op==="habito"||op==="editarHabito"||op==="encerrarHabito"||op==="excluirHabito"||op==="marcarHabito"){estado.desafios=estado.desafios||[];var h=achar(estado.desafios,r.objeto);if(op==="habito"||op==="editarHabito"){exigir(texto(r.nome)&&/^\d{4}-\d{2}-\d{2}$/.test(r.inicio)&&Number.isInteger(r.meta)&&r.meta>=0,"Confira nome, data e meta.");if(r.tipo==="sem")exigir(r.alvo||texto(r.palavra),"Escolha categoria ou palavra.");if(op==="habito"){h={id:desafiosCalc.novoId(),dias:[]};estado.desafios.push(h);}exigir(h,"Selecione hábito.");Object.assign(h,{nome:texto(r.nome),tipo:r.tipo,inicio:r.inicio,meta:r.meta});if(r.tipo==="sem"){h.alvo=r.alvo;h.palavra=texto(r.palavra);delete h.dias;}else{h.dias=h.dias||[];delete h.alvo;delete h.palavra;}}else{exigir(h,"Selecione hábito.");if(op==="excluirHabito")estado.desafios.splice(estado.desafios.indexOf(h),1);else if(op==="encerrarHabito"){if(h.fim)delete h.fim;else h.fim=hojeISO();}else{exigir(h.tipo==="marcar"&&!h.fim,"Hábito não permite marcação.");desafiosCalc.marcar(h,hojeISO(),!!r.sim);}}}
+        else if(op==="habito"||op==="editarHabito"||op==="encerrarHabito"||op==="excluirHabito"||op==="marcarHabito"){estado.desafios=estado.desafios||[];var h=achar(estado.desafios,r.objeto);if(op==="habito"||op==="editarHabito"){exigir(texto(r.nome)&&/^\d{4}-\d{2}-\d{2}$/.test(r.inicio)&&Number.isInteger(r.meta)&&r.meta>=0,"Confira nome, data e meta.");if(r.tipo==="sem")exigir(r.alvo||texto(r.palavra),"Escolha categoria ou palavra.");if(op==="habito"){h={id:desafiosCalc.novoId(),dias:[]};estado.desafios.push(h);}exigir(h,"Selecione hábito.");Object.assign(h,{nome:texto(r.nome),tipo:r.tipo,inicio:r.inicio,meta:r.meta});if(r.tipo==="sem"){h.alvo=r.alvo;h.palavra=texto(r.palavra);delete h.dias;}else{h.dias=h.dias||[];delete h.alvo;delete h.palavra;}}else{exigir(h,"Selecione hábito.");if(op==="excluirHabito")estado.desafios.splice(estado.desafios.indexOf(h),1);else if(op==="encerrarHabito"){if(h.fim)delete h.fim;else h.fim=hojeISO();}else{exigir(h.tipo==="marcar"&&!h.fim,"Hábito não permite marcação.");var dia=r.data||hojeISO();exigir(this.diasHabito(h.id).some(function(d){return d.data===dia&&d.disponivel;}),"Dia indisponível para este hábito.");desafiosCalc.marcar(h,dia,!!r.sim);}}}
         else if(op==="categoriaNova"||op==="categoriaEditar"){
           exigir(texto(r.nome),"Informe o nome.");var c=achar(estado.categorias,r.id);
           if(op==="categoriaNova"&&r.grupoNovo){estado.grupos.push({id:id("grp"),nome:texto(r.nome),hex:corValida(r.hex),titulo:"",descricao:"",pergunta:""});}
@@ -8213,13 +8229,21 @@ var SEED_DADOS = "";
       var resultado=[], hoje=new Date(), inicio=new Date(hoje.getFullYear(),hoje.getMonth(),hoje.getDate());
       if(r.periodo==="semana")inicio.setDate(inicio.getDate()-6);
       if(r.periodo==="ano")inicio.setMonth(inicio.getMonth()-12);
-      estado.meses.forEach(function(m){
+      function corresponde(it){
+        if(!casaFiltro(f,it)||(r.minimo!=null&&(it.valor||0)<r.minimo))return false;
+        if(["dia","semana","ano"].indexOf(r.periodo)>-1){var data=it.det&&it.det.data;if(!data)return false;var dt=new Date(data+"T00:00:00");if(dt<inicio||dt>hoje)return false;}
+        return true;
+      }
+      if(r.periodo!=="vida")estado.meses.forEach(function(m){
         if(r.periodo==="mes"&&m.id!==estado.ativo)return;
+        if(r.periodo==="real"&&m.tipo==="cenario"||r.periodo==="cenario"&&m.tipo!=="cenario")return;
         m.itens.forEach(function(it,i){
-          if(!it.nome&&!it.valor || !casaFiltro(f,it) || (r.minimo!=null&&it.valor<r.minimo))return;
-          if(["dia","semana","ano"].indexOf(r.periodo)>-1){var data=it.det&&it.det.data;if(!data)return;var dt=new Date(data+"T00:00:00");if(dt<inicio||dt>hoje)return;}
+          if(!it.nome&&!it.valor||!corresponde(it))return;
           resultado.push({mes:m.id,mesNome:m.nome,indice:i,nome:it.nome,valor:it.valor,cat:it.cat,status:it.status,det:it.det||{},modo:modoDoItem(it)});
         });
+      });
+      if(r.periodo==="tudo"||r.periodo==="vida")(estado.vida||[]).forEach(function(it){
+        if(corresponde(it))resultado.push({vida:it.id,mesNome:"Gestão da Vida"+(it.arq?" · arquivado":""),nome:it.nome,valor:it.valor||0,cat:it.cat,status:it.status,det:it.det||{},modo:modoDoItem(it)});
       });
       return resultado;
     },
@@ -8247,6 +8271,7 @@ var SEED_DADOS = "";
         return true;
       }
       if(typeof identificador==="number"&&item){
+        if(!casaFiltro(filtroMes,item))limparFiltroMes();var bloco=blocoDe(item);if(bloco!=="conta"&&!uiBlocos[bloco])alternarBloco(bloco,true);desenharLinhas();
         var tr=trDe(item);if(!tr)return false;
         rolarAte(item);a=tr.querySelector(".etq")||$("addItem");
         if(rota==="A08") abrirDetalhes(a,item);
@@ -8269,6 +8294,12 @@ var SEED_DADOS = "";
       this.fecharGerenciamento();
       if(modulo==="sonhos"||modulo==="investimentos") abrirCaixas(identificador,modulo);
       else if(modulo==="dividas") abrirDividas(identificador);
+      else if(modulo==="painelCategoria")window.lastroPainel.abrirCategoria(identificador.tipo,identificador.cat);
+      else if(modulo==="vidaItem"){
+        var v=achar(estado.vida||[],identificador);if(!v)return;
+        vidaVista.abertoItem=v.id;vidaVista.f=filtroVazio();vidaVista.vista=naVista(v,"aberto")?"aberto":v.arq?"arquivados":"todos";
+        abrirVida();setTimeout(function(){piscarItemV(v);},0);
+      }
       else if(modulo==="editarItem" && mes().itens[identificador]){var it=mes().itens[identificador];focar(it,"nome");rolarAte(it);}
       else if(modulo && $(modulo)) {$(modulo).scrollIntoView({block:"center"});$(modulo).click();}
     }

@@ -169,6 +169,7 @@ try {
     const seed=JSON.parse(JSON.stringify(base));
     const m=seed.meses[0],m2=JSON.parse(JSON.stringify(m));seed.ativo=m.id;m2.id='m-test2';m2.nome='Fevereiro';m2.itens=[{nome:'',valor:0,cat:null,status:null}];seed.meses.push(m2);
     const cid=seed.caixinhas[0].id,cid2=seed.caixinhas[1].id,did=seed.dividas[0].id,hid=seed.desafios[0].id,cat=seed.categorias[0].id,st=seed.status[0].id;
+    const inicioHabito=w.desafiosCalc.hojeISO();if(seed.desafios[0].inicio>inicioHabito)seed.desafios[0].inicio=inicioHabito;
     const results=[],snapshots=[];
     function test(op,args,check){try{if(!app.aplicar(seed))throw Error('fixture inválida');const baseArgs={mesItem:m.id,indice:0,original:motor.original(0),objeto:cid,mes:m.id,valor:10,id:cat};const r={...baseArgs,...args};if(r.itens==='first')r.itens=[{indice:0,original:motor.original(0)}];motor.operar(op,r);if(!check(app.dados(),motor.resumo()))throw Error('resultado inesperado');results.push({op,ok:true});snapshots.push(app.dados());}catch(e){results.push({op,ok:false,error:e.message});}}
     test('renomearMes',{nome:'Renomeado'},d=>d.meses[0].nome==='Renomeado');
@@ -199,8 +200,8 @@ try {
     test('aumentarDivida',{objeto:did,valor:30},d=>d.dividas.find(x=>x.id===did).aumentos.some(x=>x.valor===30));
     test('editarDivida',{objeto:did,nome:'Dívida editada',valor:300},d=>d.dividas.find(x=>x.id===did).valor===300);
     test('excluirDivida',{objeto:did},d=>!d.dividas.some(x=>x.id===did));
-    test('habito',{nome:'Novo hábito',tipo:'marcar',inicio:'2026-12-01',meta:10},d=>d.desafios.some(x=>x.nome==='Novo hábito'));
-    test('editarHabito',{objeto:hid,nome:'Editado',tipo:'marcar',inicio:'2026-12-01',meta:20},d=>d.desafios.find(x=>x.id===hid).meta===20);
+    test('habito',{nome:'Novo hábito',tipo:'marcar',inicio:inicioHabito,meta:10},d=>d.desafios.some(x=>x.nome==='Novo hábito'));
+    test('editarHabito',{objeto:hid,nome:'Editado',tipo:'marcar',inicio:inicioHabito,meta:20},d=>d.desafios.find(x=>x.id===hid).meta===20);
     test('marcarHabito',{objeto:hid,sim:true},d=>d.desafios.find(x=>x.id===hid).dias.length>0);
     test('encerrarHabito',{objeto:hid},d=>!!d.desafios.find(x=>x.id===hid).fim);
     test('excluirHabito',{objeto:hid},d=>!d.desafios.some(x=>x.id===hid));
